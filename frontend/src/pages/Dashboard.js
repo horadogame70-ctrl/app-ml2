@@ -14,14 +14,17 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [insights, setInsights] = useState([]);
+  const [ordersRevenue, setOrdersRevenue] = useState(null);
 
   useEffect(() => {
     fetchDashboardData();
     fetchInsights();
+    fetchOrdersRevenue();
     
     const interval = setInterval(() => {
       fetchDashboardData(true);
       fetchInsights(true);
+      fetchOrdersRevenue(true);
     }, 300000);
     
     return () => clearInterval(interval);
@@ -45,6 +48,16 @@ const Dashboard = () => {
     }
   };
 
+  const fetchOrdersRevenue = async (silent = false) => {
+    try {
+      const response = await axios.get(`${API}/orders/revenue`);
+      setOrdersRevenue(response.data);
+    } catch (error) {
+      console.error('Error fetching orders revenue:', error);
+      if (!silent) toast.error('Failed to load orders revenue');
+    }
+  };
+
   const fetchInsights = async (silent = false) => {
     try {
       const response = await axios.get(`${API}/insights/dashboard`);
@@ -59,6 +72,7 @@ const Dashboard = () => {
     setRefreshing(true);
     await fetchDashboardData();
     await fetchInsights();
+    await fetchOrdersRevenue();
     setRefreshing(false);
     toast.success('Dashboard refreshed!');
   };
@@ -109,11 +123,11 @@ const Dashboard = () => {
       testId: 'stat-total-sales'
     },
     {
-      title: 'Total Revenue',
-      value: formatCurrency(summary?.total_revenue || 0, summary?.currency_id),
+      title: 'Sales Revenue (Orders)',
+      value: formatCurrency(ordersRevenue?.total_revenue || 0, ordersRevenue?.currency_id || summary?.currency_id),
       icon: DollarSign,
       color: 'from-yellow-500 to-yellow-600',
-      testId: 'stat-total-revenue'
+      testId: 'stat-orders-revenue'
     },
     {
       title: 'Active Promotions',
