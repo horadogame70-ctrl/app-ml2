@@ -789,15 +789,11 @@ async def get_dashboard_summary():
                 total_revenue += sold_qty * price
                 currency_id = details.get("currency_id", "BRL")
                 
+                # Only count actual price discounts as promotions
                 has_promotion = (
                     (original_price and original_price > price) or 
                     (base_price > price and base_price != price) or
-                    len(deal_ids) > 0 or
-                    "standard_price_by_quantity" in tags or
-                    "deal" in tags or 
-                    "promotion" in tags or 
-                    "discount" in tags or
-                    (("gold_pro" in listing_type or "gold_special" in listing_type or "gold_premium" in listing_type) and free_shipping)
+                    len(deal_ids) > 0
                 )
                 if has_promotion:
                     active_promotions += 1
