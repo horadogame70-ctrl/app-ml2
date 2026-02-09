@@ -498,7 +498,7 @@ async def get_listing_detail(item_id: str):
 @api_router.get("/promotions")
 async def get_promotions():
     try:
-        logger.info("Fetching listings with promotions")
+        logger.info("Fetching listings with promotions using multiple detection methods")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
@@ -533,17 +533,44 @@ async def get_promotions():
                 price = details.get("price", 0)
                 original_price = details.get("original_price")
                 base_price = details.get("base_price", price)
+                deal_ids = details.get("deal_ids", [])
+                tags = details.get("tags", [])
+                shipping = details.get("shipping", {})
+                free_shipping = shipping.get("free_shipping", False)
+                listing_type = details.get("listing_type_id", "")
                 
-                comparison_price = original_price if original_price else base_price
+                has_promotion = False
+                discount_percentage = 0
+                promo_type = ""
                 
-                if comparison_price and comparison_price > price:
-                    discount_percentage = ((comparison_price - price) / comparison_price) * 100
-                    
+                if original_price and original_price > price:
+                    has_promotion = True
+                    discount_percentage = ((original_price - price) / original_price) * 100
+                    promo_type = "Price Discount"
+                elif base_price > price and base_price != price:
+                    has_promotion = True
+                    discount_percentage = ((base_price - price) / base_price) * 100
+                    promo_type = "Base Price Discount"
+                elif len(deal_ids) > 0:
+                    has_promotion = True
+                    discount_percentage = 0
+                    promo_type = "MercadoLibre Deal"
+                elif "deal" in tags or "promotion" in tags or "discount" in tags:
+                    has_promotion = True
+                    discount_percentage = 0
+                    promo_type = "Tagged Promotion"
+                elif "gold_pro" in listing_type or "gold_special" in listing_type or "gold_premium" in listing_type:
+                    if free_shipping:
+                        has_promotion = True
+                        discount_percentage = 0
+                        promo_type = "Premium Listing + Free Shipping"
+                
+                if has_promotion:
                     promotion_listing = {
                         "id": details.get("id"),
                         "title": details.get("title"),
                         "price": price,
-                        "original_price": comparison_price,
+                        "original_price": original_price or base_price,
                         "currency_id": details.get("currency_id"),
                         "sold_quantity": details.get("sold_quantity", 0),
                         "available_quantity": details.get("available_quantity", 0),
@@ -551,7 +578,8 @@ async def get_promotions():
                         "permalink": details.get("permalink"),
                         "has_promotion": True,
                         "discount_percentage": round(discount_percentage, 1),
-                        "promotion_label": f"{round(discount_percentage)}% OFF"
+                        "promotion_label": f"{round(discount_percentage)}% OFF" if discount_percentage > 0 else promo_type,
+                        "promotion_type": promo_type
                     }
                     promotions.append(promotion_listing)
             except Exception as e:
