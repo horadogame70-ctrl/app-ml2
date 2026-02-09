@@ -774,7 +774,7 @@ async def get_sales_metrics():
         
         avg_price = total_revenue / total_sales if total_sales > 0 else 0
         
-        return {
+        result = {
             "total_sales": total_sales,
             "total_revenue": total_revenue,
             "average_price": avg_price,
@@ -782,6 +782,11 @@ async def get_sales_metrics():
             "top_selling_items": top_selling,
             "total_items": len(results)
         }
+        
+        # Salva no cache
+        await cache.set(cache_key, result, CacheConfig.SALES_ANALYTICS)
+        
+        return result
     except Exception as e:
         logger.error(f"Error calculating sales metrics: {str(e)}")
         raise HTTPException(
@@ -792,6 +797,13 @@ async def get_sales_metrics():
 @api_router.get("/orders/revenue")
 async def get_orders_revenue():
     try:
+        # Tenta obter do cache primeiro
+        cache_key = "orders_revenue"
+        cached = await cache.get(cache_key)
+        if cached:
+            logger.info("Orders revenue from cache")
+            return cached
+        
         logger.info("Fetching orders for revenue calculation")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
