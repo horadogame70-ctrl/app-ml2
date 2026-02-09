@@ -652,12 +652,13 @@ async def get_dashboard_summary():
             try:
                 sold_qty = details.get("sold_quantity", 0)
                 price = details.get("price", 0)
+                original_price = details.get("original_price")
                 
                 total_sales += sold_qty
                 total_revenue += sold_qty * price
                 currency_id = details.get("currency_id", "BRL")
                 
-                if details.get("deal_ids"):
+                if original_price and original_price > price:
                     active_promotions += 1
             except Exception as e:
                 continue
