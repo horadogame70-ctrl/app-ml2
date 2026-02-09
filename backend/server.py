@@ -567,6 +567,13 @@ async def get_listing_detail(item_id: str):
 @api_router.get("/promotions")
 async def get_promotions():
     try:
+        # Tenta obter do cache primeiro
+        cache_key = "promotions_list"
+        cached = await cache.get(cache_key)
+        if cached:
+            logger.info("Promotions list from cache")
+            return cached
+        
         logger.info("Fetching listings with promotions using /prices endpoint")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
@@ -593,14 +600,31 @@ async def get_promotions():
         
         promotions = []
         
-        # Fetch details and prices in parallel
-        details_tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in all_item_ids]
-        prices_tasks = [mercadolibre_client.get_item_prices(item_id) for item_id in all_item_ids]
+        # Fetch details and prices in parallel with individual caching
+        async def get_item_with_prices(item_id):
+            # Cache individual de cada item
+            item_cache_key = f"item_prices_{item_id}"
+            cached_item = await cache.get(item_cache_key)
+            if cached_item:
+                return cached_item
+            
+            details = await mercadolibre_client.get_listing_details(item_id)
+            prices_data = await mercadolibre_client.get_item_prices(item_id)
+            
+            result = {"details": details, "prices": prices_data}
+            await cache.set(item_cache_key, result, CacheConfig.ITEM_PRICES)
+            return result
         
-        details_list = await asyncio.gather(*details_tasks, return_exceptions=True)
-        prices_list = await asyncio.gather(*prices_tasks, return_exceptions=True)
+        tasks = [get_item_with_prices(item_id) for item_id in all_item_ids]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
         
-        for details, prices_data in zip(details_list, prices_list):
+        for result in results:
+            if isinstance(result, Exception):
+                continue
+            
+            details = result.get("details", {})
+            prices_data = result.get("prices", {})
+            
             if isinstance(details, Exception):
                 continue
             
