@@ -53,7 +53,7 @@ const Dashboard = () => {
 
   const fetchOrdersRevenue = async (silent = false) => {
     try {
-      const response = await axios.get(`${API}/orders/revenue`);
+      const response = await axios.get(`${API}/orders/revenue`, { timeout: 120000 });
       setOrdersRevenue(response.data);
     } catch (error) {
       console.error('Error fetching orders revenue:', error);
