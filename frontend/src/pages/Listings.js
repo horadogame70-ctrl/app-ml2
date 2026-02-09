@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { Search, Filter, ArrowUpDown, ExternalLink, Calendar } from 'lucide-react';
+import { Search, Filter, ArrowUpDown, ExternalLink, Calendar, RefreshCw, Download, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -23,18 +23,23 @@ const Listings = () => {
   const [sortBy, setSortBy] = useState('date_desc');
   const [statusFilter, setStatusFilter] = useState('active');
   const [total, setTotal] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [refreshing, setRefreshing] = useState(false);
+  const itemsPerPage = 50;
 
   useEffect(() => {
     fetchListings();
-  }, [sortBy, statusFilter]);
+  }, [sortBy, statusFilter, currentPage]);
 
   const fetchListings = async () => {
     try {
       setLoading(true);
+      const offset = (currentPage - 1) * itemsPerPage;
       const params = {
         status: statusFilter,
         sort_by: sortBy,
-        limit: 50
+        limit: itemsPerPage,
+        offset: offset
       };
       if (searchQuery) {
         params.search = searchQuery;
@@ -50,8 +55,50 @@ const Listings = () => {
     }
   };
 
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchListings();
+    setRefreshing(false);
+    toast.success('Listings refreshed!');
+  };
+
+  const totalPages = Math.ceil(total / itemsPerPage);
+
+  const handlePageChange = (newPage) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      setCurrentPage(newPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleSearch = () => {
+    setCurrentPage(1);
     fetchListings();
+  };
+
+  const exportToCSV = () => {
+    const headers = ['ID', 'Title', 'Price', 'Currency', 'Available', 'Sold', 'Status', 'Created'];
+    const csvContent = [
+      headers.join(','),
+      ...listings.map(item => [
+        item.id,
+        `"${item.title.replace(/"/g, '""')}"`,
+        item.price,
+        item.currency_id,
+        item.available_quantity,
+        item.sold_quantity,
+        item.status,
+        formatDate(item.date_created)
+      ].join(','))
+    ].join('\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mercadolibre_listings_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    toast.success('CSV exported successfully!');
   };
 
   const formatCurrency = (value, currency = 'BRL') => {
@@ -93,6 +140,31 @@ const Listings = () => {
       </div>
 
       <div className="bg-card border border-border rounded-xl p-6 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold text-foreground">Filters & Search</h2>
+          <div className="flex space-x-2">
+            <Button 
+              onClick={exportToCSV} 
+              variant="outline" 
+              size="sm"
+              disabled={listings.length === 0}
+              data-testid="export-csv-button"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Export CSV
+            </Button>
+            <Button 
+              onClick={handleRefresh} 
+              variant="outline" 
+              size="sm"
+              disabled={refreshing}
+              data-testid="refresh-button"
+            >
+              <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="md:col-span-2">
             <div className="flex space-x-2">
@@ -109,7 +181,7 @@ const Listings = () => {
               </Button>
             </div>
           </div>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}>
             <SelectTrigger data-testid="status-filter">
               <Filter className="w-4 h-4 mr-2" />
               <SelectValue placeholder="Status" />
@@ -120,7 +192,7 @@ const Listings = () => {
               <SelectItem value="closed">Closed</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={sortBy} onValueChange={setSortBy}>
+          <Select value={sortBy} onValueChange={(val) => { setSortBy(val); setCurrentPage(1); }}>
             <SelectTrigger data-testid="sort-select">
               <ArrowUpDown className="w-4 h-4 mr-2" />
               <SelectValue placeholder="Sort by" />
@@ -133,9 +205,11 @@ const Listings = () => {
             </SelectContent>
           </Select>
         </div>
-        <div className="mt-4 text-sm text-muted-foreground">
-          Showing <span className="font-semibold text-foreground">{listings.length}</span> of{' '}
-          <span className="font-semibold text-foreground">{total}</span> listings
+        <div className="flex items-center justify-between mt-4">
+          <div className="text-sm text-muted-foreground">
+            Showing <span className="font-semibold text-foreground">{((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, total)}</span> of{' '}
+            <span className="font-semibold text-foreground">{total}</span> listings (Page {currentPage} of {totalPages})
+          </div>
         </div>
       </div>
 
@@ -193,7 +267,14 @@ const Listings = () => {
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground mb-1">Available</p>
-                      <p className="text-sm font-semibold text-foreground">{listing.available_quantity}</p>
+                      <div className="flex items-center space-x-1">
+                        <p className={`text-sm font-semibold ${listing.available_quantity <= 5 && listing.available_quantity > 0 ? 'text-yellow-500' : listing.available_quantity === 0 ? 'text-red-500' : 'text-foreground'}`}>
+                          {listing.available_quantity}
+                        </p>
+                        {listing.available_quantity <= 5 && listing.available_quantity > 0 && (
+                          <AlertTriangle className="w-3 h-3 text-yellow-500" data-testid={`low-stock-${listing.id}`} />
+                        )}
+                      </div>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground mb-1">Sold</p>
@@ -231,6 +312,82 @@ const Listings = () => {
           <Package className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
           <h3 className="text-xl font-semibold text-foreground mb-2">No listings found</h3>
           <p className="text-muted-foreground">Try adjusting your search or filter criteria</p>
+        </div>
+      )}
+
+      {!loading && listings.length > 0 && (
+        <div className="bg-card border border-border rounded-xl p-6 mt-6">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-muted-foreground">
+              Page {currentPage} of {totalPages}
+            </div>
+            <div className="flex items-center space-x-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(1)}
+                disabled={currentPage === 1}
+                data-testid="first-page-button"
+              >
+                First
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+                data-testid="prev-page-button"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <div className="flex items-center space-x-1">
+                {[...Array(Math.min(5, totalPages))].map((_, i) => {
+                  let pageNum;
+                  if (totalPages <= 5) {
+                    pageNum = i + 1;
+                  } else if (currentPage <= 3) {
+                    pageNum = i + 1;
+                  } else if (currentPage >= totalPages - 2) {
+                    pageNum = totalPages - 4 + i;
+                  } else {
+                    pageNum = currentPage - 2 + i;
+                  }
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={currentPage === pageNum ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => handlePageChange(pageNum)}
+                      className="min-w-[2.5rem]"
+                    >
+                      {pageNum}
+                    </Button>
+                  );
+                })}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                data-testid="next-page-button"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(totalPages)}
+                disabled={currentPage === totalPages}
+                data-testid="last-page-button"
+              >
+                Last
+              </Button>
+            </div>
+            <div className="text-sm text-muted-foreground">
+              Total: {total} listings
+            </div>
+          </div>
         </div>
       )}
     </div>
