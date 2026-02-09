@@ -637,6 +637,60 @@ async def get_sales_metrics():
             detail=f"Failed to calculate sales metrics: {str(e)}"
         )
 
+@api_router.get("/orders/revenue")
+async def get_orders_revenue():
+    try:
+        logger.info("Fetching orders for revenue calculation")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        all_orders = []
+        offset = 0
+        limit = 50
+        
+        while offset < 500:
+            orders_response = await mercadolibre_client.get_orders(
+                seller_id=user_id,
+                offset=offset,
+                limit=limit
+            )
+            orders = orders_response.get("results", [])
+            if not orders:
+                break
+            all_orders.extend(orders)
+            offset += limit
+            
+            total_available = orders_response.get("paging", {}).get("total", 0)
+            if len(orders) < limit or offset >= total_available:
+                break
+        
+        total_revenue = 0.0
+        total_orders = len(all_orders)
+        currency_id = "BRL"
+        
+        for order in all_orders:
+            try:
+                order_total = order.get("total_amount", 0)
+                total_revenue += order_total
+                currency_id = order.get("currency_id", "BRL")
+            except Exception as e:
+                continue
+        
+        logger.info(f"Calculated revenue from {total_orders} orders: {total_revenue}")
+        
+        return {
+            "total_orders": total_orders,
+            "total_revenue": total_revenue,
+            "currency_id": currency_id,
+            "orders_checked": len(all_orders)
+        }
+    except Exception as e:
+        logger.error(f"Error fetching orders revenue: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch orders revenue: {str(e)}"
+        )
+
 @api_router.get("/dashboard/summary")
 async def get_dashboard_summary():
     try:
