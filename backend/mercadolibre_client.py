@@ -92,6 +92,25 @@ class MercadoLibreClient:
         endpoint = f"/items/{item_id}"
         return await self._make_request("GET", endpoint)
     
+    async def get_orders(
+        self,
+        seller_id: str,
+        offset: int = 0,
+        limit: int = 50
+    ) -> Dict[str, Any]:
+        try:
+            endpoint = f"/orders/search\"
+            params = {
+                \"seller\": seller_id,
+                \"offset\": offset,
+                \"limit\": limit,
+                \"sort\": \"date_desc\"
+            }
+            return await self._make_request(\"GET\", endpoint, params=params)
+        except Exception as e:
+            logger.warning(f\"Could not fetch orders: {str(e)}\")
+            return {\"results\": [], \"paging\": {\"total\": 0}}
+    
     async def get_item_visits(self, item_id: str) -> Dict[str, Any]:
         try:
             endpoint = f"/items/{item_id}/visits"
