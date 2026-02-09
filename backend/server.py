@@ -648,7 +648,7 @@ async def get_orders_revenue():
         offset = 0
         limit = 50
         
-        while offset < 1000:
+        while offset < 2000:
             orders_response = await mercadolibre_client.get_orders(
                 seller_id=user_id,
                 offset=offset,
