@@ -4,6 +4,7 @@ import Layout from '@/components/Layout';
 import Dashboard from '@/pages/Dashboard';
 import Listings from '@/pages/Listings';
 import Promotions from '@/pages/Promotions';
+import NoSales from '@/pages/NoSales';
 import Sales from '@/pages/Sales';
 import Settings from '@/pages/Settings';
 import '@/App.css';
@@ -16,6 +17,7 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/listings" element={<Listings />} />
           <Route path="/promotions" element={<Promotions />} />
+          <Route path="/no-sales" element={<NoSales />} />
           <Route path="/sales" element={<Sales />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
