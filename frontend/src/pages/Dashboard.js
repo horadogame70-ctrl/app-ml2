@@ -109,8 +109,9 @@ const Dashboard = () => {
 
   const stats = [
     {
-      title: 'Total Listings',
+      title: 'Active Listings',
       value: summary?.total_listings || 0,
+      subtitle: summary?.total_inactive > 0 ? `Inactive: ${summary.total_inactive}` : null,
       icon: Package,
       color: 'from-blue-500 to-blue-600',
       testId: 'stat-total-listings'
