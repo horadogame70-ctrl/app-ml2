@@ -648,7 +648,7 @@ async def get_orders_revenue():
         offset = 0
         limit = 50
         
-        while offset < 500:
+        while offset < 1000:
             orders_response = await mercadolibre_client.get_orders(
                 seller_id=user_id,
                 offset=offset,
@@ -666,20 +666,25 @@ async def get_orders_revenue():
         
         total_revenue = 0.0
         total_orders = len(all_orders)
+        paid_orders = 0
         currency_id = "BRL"
         
         for order in all_orders:
             try:
-                order_total = order.get("total_amount", 0)
-                total_revenue += order_total
-                currency_id = order.get("currency_id", "BRL")
+                status = order.get("status", "")
+                if status in ["paid", "approved", "delivered"]:
+                    order_total = order.get("total_amount", 0)
+                    total_revenue += order_total
+                    paid_orders += 1
+                    currency_id = order.get("currency_id", "BRL")
             except Exception as e:
                 continue
         
-        logger.info(f"Calculated revenue from {total_orders} orders: {total_revenue}")
+        logger.info(f"Calculated revenue from {paid_orders} paid orders (of {total_orders} total): {total_revenue}")
         
         return {
             "total_orders": total_orders,
+            "paid_orders": paid_orders,
             "total_revenue": total_revenue,
             "currency_id": currency_id,
             "orders_checked": len(all_orders)
