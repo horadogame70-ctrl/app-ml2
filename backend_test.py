@@ -5,7 +5,7 @@ import time
 
 class MercadoLibreDashboardTester:
     def __init__(self):
-        self.base_url = "https://mercado-analytics-1.preview.emergentagent.com/api"
+        self.base_url = "https://ml-listings-br.preview.emergentagent.com/api"
         self.tests_run = 0
         self.tests_passed = 0
         self.failed_tests = []
