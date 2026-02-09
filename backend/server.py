@@ -624,25 +624,39 @@ async def get_sales_metrics():
 @api_router.get("/dashboard/summary")
 async def get_dashboard_summary():
     try:
-        logger.info("Fetching dashboard summary")
+        logger.info("Fetching dashboard summary - getting ALL listings")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
-        response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=30
-        )
+        all_item_ids = []
+        offset = 0
+        limit = 50
         
-        results = response.get("results", [])[:20]
-        total_listings = response.get("paging", {}).get("total", len(results))
+        while offset < 200:
+            response = await mercadolibre_client.get_user_listings(
+                user_id=user_id,
+                offset=offset,
+                limit=limit
+            )
+            results = response.get("results", [])
+            if not results:
+                break
+            all_item_ids.extend(results)
+            offset += limit
+            
+            total_available = response.get("paging", {}).get("total", 0)
+            if len(results) < limit or offset >= total_available:
+                break
+        
+        total_listings = len(all_item_ids) if all_item_ids else 0
         
         total_sales = 0
         total_revenue = 0.0
         active_promotions = 0
         currency_id = "BRL"
         
-        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+        logger.info(f"Fetching details for {len(all_item_ids)} listings")
+        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in all_item_ids]
         details_list = await asyncio.gather(*tasks, return_exceptions=True)
         
         for details in details_list:
@@ -653,15 +667,18 @@ async def get_dashboard_summary():
                 sold_qty = details.get("sold_quantity", 0)
                 price = details.get("price", 0)
                 original_price = details.get("original_price")
+                base_price = details.get("base_price", price)
                 
                 total_sales += sold_qty
                 total_revenue += sold_qty * price
                 currency_id = details.get("currency_id", "BRL")
                 
-                if original_price and original_price > price:
+                if (original_price and original_price > price) or (base_price > price and base_price != price):
                     active_promotions += 1
             except Exception as e:
                 continue
+        
+        logger.info(f"Summary: {total_listings} listings, {total_sales} sales, {active_promotions} promotions")
         
         return {
             "total_listings": total_listings,
