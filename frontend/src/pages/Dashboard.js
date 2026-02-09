@@ -146,7 +146,8 @@ const Dashboard = () => {
     },
     {
       title: 'Active Promotions',
-      value: summary?.active_promotions || 0,
+      value: promotionsCount !== null ? promotionsCount : (summary?.active_promotions || 0),
+      subtitle: promotionsCount !== null ? 'Price discounts' : 'Loading...',
       icon: Tag,
       color: 'from-purple-500 to-purple-600',
       testId: 'stat-active-promotions'
