@@ -1,72 +1,319 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+from typing import Optional, List
+import asyncio
 
+from config import get_settings
+from models import ProductListing, UserProfile, SalesMetrics
+from mercadolibre_client import mercadolibre_client
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+settings = get_settings()
+
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
-
-# Create a router with the /api prefix
+app = FastAPI(title="MercadoLibre Brazil Dashboard API")
 api_router = APIRouter(prefix="/api")
 
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "MercadoLibre Dashboard API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+@api_router.get("/user/profile", response_model=UserProfile)
+async def get_user_profile():
+    try:
+        logger.info("Fetching authenticated user profile")
+        user_data = await mercadolibre_client.get_my_user()
+        
+        return UserProfile(
+            id=user_data.get("id"),
+            nickname=user_data.get("nickname"),
+            first_name=user_data.get("first_name"),
+            last_name=user_data.get("last_name"),
+            country_id=user_data.get("country_id"),
+            email=user_data.get("email"),
+            points=user_data.get("points")
+        )
+    except Exception as e:
+        logger.error(f"Error fetching user profile: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch user profile: {str(e)}"
+        )
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/listings")
+async def get_all_listings(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    status: str = Query("active"),
+    search: Optional[str] = None,
+    sort_by: Optional[str] = Query("date_desc")
+):
+    try:
+        logger.info("Fetching user listings")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        if search:
+            response = await mercadolibre_client.search_listings(
+                seller_id=user_id,
+                query=search,
+                offset=offset,
+                limit=limit,
+                sort=sort_by
+            )
+        else:
+            response = await mercadolibre_client.get_user_listings(
+                user_id=user_id,
+                offset=offset,
+                limit=limit,
+                status=status
+            )
+        
+        results = response.get("results", [])
+        
+        listings = []
+        for item_id in results:
+            try:
+                if isinstance(item_id, str):
+                    details = await mercadolibre_client.get_listing_details(item_id)
+                else:
+                    details = item_id
+                
+                listing = ProductListing(
+                    id=details.get("id"),
+                    title=details.get("title"),
+                    category_id=details.get("category_id"),
+                    price=details.get("price"),
+                    currency_id=details.get("currency_id"),
+                    available_quantity=details.get("available_quantity", 0),
+                    sold_quantity=details.get("sold_quantity", 0),
+                    condition=details.get("condition"),
+                    thumbnail=details.get("thumbnail"),
+                    permalink=details.get("permalink"),
+                    status=details.get("status", "active"),
+                    listing_type_id=details.get("listing_type_id"),
+                    date_created=details.get("date_created"),
+                    last_updated=details.get("last_updated"),
+                    seller_id=user_data.get("id")
+                )
+                listings.append(listing)
+            except Exception as e:
+                logger.error(f"Error fetching listing details: {str(e)}")
+                continue
+        
+        return {
+            "listings": listings,
+            "total": response.get("paging", {}).get("total", len(listings)),
+            "offset": offset,
+            "limit": limit
+        }
+    except Exception as e:
+        logger.error(f"Error fetching listings: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch listings: {str(e)}"
+        )
 
-# Include the router in the main app
+@api_router.get("/listings/{item_id}")
+async def get_listing_detail(item_id: str):
+    try:
+        logger.info(f"Fetching details for listing {item_id}")
+        details = await mercadolibre_client.get_listing_details(item_id)
+        visits = await mercadolibre_client.get_item_visits(item_id)
+        
+        return {
+            "listing": details,
+            "visits": visits.get("total", 0)
+        }
+    except Exception as e:
+        logger.error(f"Error fetching listing details: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch listing details: {str(e)}"
+        )
+
+@api_router.get("/promotions")
+async def get_promotions():
+    try:
+        logger.info("Fetching listings with promotions")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=100
+        )
+        
+        results = response.get("results", [])
+        promotions = []
+        
+        for item_id in results:
+            try:
+                details = await mercadolibre_client.get_listing_details(item_id)
+                
+                deal_ids = details.get("deal_ids", [])
+                if deal_ids and len(deal_ids) > 0:
+                    promotion_listing = {
+                        "id": details.get("id"),
+                        "title": details.get("title"),
+                        "price": details.get("price"),
+                        "original_price": details.get("original_price"),
+                        "currency_id": details.get("currency_id"),
+                        "sold_quantity": details.get("sold_quantity", 0),
+                        "available_quantity": details.get("available_quantity", 0),
+                        "thumbnail": details.get("thumbnail"),
+                        "permalink": details.get("permalink"),
+                        "has_promotion": True,
+                        "promotion_label": "Active Promotion",
+                        "deal_ids": deal_ids
+                    }
+                    promotions.append(promotion_listing)
+            except Exception as e:
+                logger.error(f"Error processing listing: {str(e)}")
+                continue
+        
+        return {
+            "promotions": promotions,
+            "total": len(promotions)
+        }
+    except Exception as e:
+        logger.error(f"Error fetching promotions: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch promotions: {str(e)}"
+        )
+
+@api_router.get("/sales")
+async def get_sales_metrics():
+    try:
+        logger.info("Calculating sales metrics")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=100
+        )
+        
+        results = response.get("results", [])
+        
+        total_sales = 0
+        total_revenue = 0.0
+        currency_id = "BRL"
+        items_data = []
+        
+        for item_id in results:
+            try:
+                details = await mercadolibre_client.get_listing_details(item_id)
+                sold_qty = details.get("sold_quantity", 0)
+                price = details.get("price", 0)
+                
+                total_sales += sold_qty
+                total_revenue += sold_qty * price
+                currency_id = details.get("currency_id", "BRL")
+                
+                if sold_qty > 0:
+                    items_data.append({
+                        "id": details.get("id"),
+                        "title": details.get("title"),
+                        "sold_quantity": sold_qty,
+                        "price": price,
+                        "revenue": sold_qty * price,
+                        "thumbnail": details.get("thumbnail")
+                    })
+            except Exception as e:
+                logger.error(f"Error processing sales data: {str(e)}")
+                continue
+        
+        items_data.sort(key=lambda x: x["sold_quantity"], reverse=True)
+        top_selling = items_data[:10]
+        
+        avg_price = total_revenue / total_sales if total_sales > 0 else 0
+        
+        return {
+            "total_sales": total_sales,
+            "total_revenue": total_revenue,
+            "average_price": avg_price,
+            "currency_id": currency_id,
+            "top_selling_items": top_selling,
+            "total_items": len(results)
+        }
+    except Exception as e:
+        logger.error(f"Error calculating sales metrics: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to calculate sales metrics: {str(e)}"
+        )
+
+@api_router.get("/dashboard/summary")
+async def get_dashboard_summary():
+    try:
+        logger.info("Fetching dashboard summary")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=100
+        )
+        
+        results = response.get("results", [])
+        total_listings = response.get("paging", {}).get("total", len(results))
+        
+        total_sales = 0
+        total_revenue = 0.0
+        active_promotions = 0
+        currency_id = "BRL"
+        
+        for item_id in results[:50]:
+            try:
+                details = await mercadolibre_client.get_listing_details(item_id)
+                sold_qty = details.get("sold_quantity", 0)
+                price = details.get("price", 0)
+                
+                total_sales += sold_qty
+                total_revenue += sold_qty * price
+                currency_id = details.get("currency_id", "BRL")
+                
+                if details.get("deal_ids"):
+                    active_promotions += 1
+            except Exception as e:
+                logger.error(f"Error processing summary data: {str(e)}")
+                continue
+        
+        return {
+            "total_listings": total_listings,
+            "total_sales": total_sales,
+            "total_revenue": total_revenue,
+            "active_promotions": active_promotions,
+            "currency_id": currency_id
+        }
+    except Exception as e:
+        logger.error(f"Error fetching dashboard summary: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch dashboard summary: {str(e)}"
+        )
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -76,13 +323,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
