@@ -154,6 +154,68 @@ async def get_all_listings(
             detail=f"Failed to fetch listings: {str(e)}"
         )
 
+@api_router.get("/listings/no-sales")
+async def get_no_sales_listings(
+    days: int = Query(30, description="Number of days to check for no sales")
+):
+    try:
+        logger.info(f"Fetching listings with no sales in last {days} days")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=100
+        )
+        
+        results = response.get("results", [])[:50]
+        
+        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+        details_list = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        no_sales_listings = []
+        for details in details_list:
+            if isinstance(details, Exception):
+                continue
+            
+            try:
+                sold_qty = details.get("sold_quantity", 0)
+                
+                if sold_qty == 0:
+                    listing = {
+                        "id": details.get("id"),
+                        "title": details.get("title"),
+                        "price": details.get("price"),
+                        "currency_id": details.get("currency_id"),
+                        "available_quantity": details.get("available_quantity", 0),
+                        "sold_quantity": sold_qty,
+                        "thumbnail": details.get("thumbnail"),
+                        "permalink": details.get("permalink"),
+                        "status": details.get("status", "active"),
+                        "date_created": details.get("date_created"),
+                        "condition": details.get("condition"),
+                        "listing_type_id": details.get("listing_type_id")
+                    }
+                    no_sales_listings.append(listing)
+            except Exception as e:
+                continue
+        
+        no_sales_listings.sort(key=lambda x: x.get("date_created", ""), reverse=True)
+        
+        return {
+            "listings": no_sales_listings,
+            "total": len(no_sales_listings),
+            "days_period": days,
+            "checked_items": len(results)
+        }
+    except Exception as e:
+        logger.error(f"Error fetching no-sales listings: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch no-sales listings: {str(e)}"
+        )
+
 @api_router.get("/listings/{item_id}")
 async def get_listing_detail(item_id: str):
     try:
