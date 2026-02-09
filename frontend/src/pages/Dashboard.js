@@ -123,8 +123,9 @@ const Dashboard = () => {
       testId: 'stat-total-sales'
     },
     {
-      title: 'Sales Revenue (Orders)',
+      title: 'Paid Orders Revenue',
       value: formatCurrency(ordersRevenue?.total_revenue || 0, ordersRevenue?.currency_id || summary?.currency_id),
+      subtitle: ordersRevenue?.gross_revenue ? `Gross: ${formatCurrency(ordersRevenue.gross_revenue, ordersRevenue.currency_id)}` : null,
       icon: DollarSign,
       color: 'from-yellow-500 to-yellow-600',
       testId: 'stat-orders-revenue'
