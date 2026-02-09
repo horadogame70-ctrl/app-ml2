@@ -184,17 +184,13 @@ async def get_listings_without_promotions(
                 price = details.get("price", 0)
                 original_price = details.get("original_price")
                 base_price = details.get("base_price", price)
-                tags = details.get("tags", [])
                 deal_ids = details.get("deal_ids", [])
                 
+                # Only actual price discounts count as promotions
                 has_promotion = (
                     (original_price and original_price > price) or 
                     (base_price > price and base_price != price) or
-                    len(deal_ids) > 0 or
-                    "standard_price_by_quantity" in tags or
-                    "deal" in tags or 
-                    "promotion" in tags or 
-                    "discount" in tags
+                    len(deal_ids) > 0
                 )
                 
                 if not has_promotion:
