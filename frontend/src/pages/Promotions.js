@@ -96,7 +96,7 @@ const Promotions = () => {
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
         >
           {promotions.map((promo) => {
-            const discount = calculateDiscount(promo.price, promo.original_price);
+            const discount = promo.discount_percentage || calculateDiscount(promo.price, promo.original_price);
             
             return (
               <motion.div
@@ -119,7 +119,7 @@ const Promotions = () => {
                     </div>
                   )}
                   <div className="absolute top-3 left-3 bg-purple-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
-                    {promo.promotion_label || 'Promotion'}
+                    {promo.promotion_label || `${discount}% Discount`}
                   </div>
                 </div>
                 <div className="p-5">
