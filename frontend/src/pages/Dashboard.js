@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { Package, DollarSign, TrendingUp, Tag } from 'lucide-react';
+import { Package, DollarSign, TrendingUp, Tag, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -11,26 +11,41 @@ const Dashboard = () => {
   const [summary, setSummary] = useState(null);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     fetchDashboardData();
+    
+    const interval = setInterval(() => {
+      fetchDashboardData(true);
+    }, 300000);
+    
+    return () => clearInterval(interval);
   }, []);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [summaryRes, userRes] = await Promise.all([
         axios.get(`${API}/dashboard/summary`),
         axios.get(`${API}/user/profile`)
       ]);
       setSummary(summaryRes.data);
       setUser(userRes.data);
+      if (silent) toast.success('Dashboard refreshed automatically');
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
-      toast.error('Failed to load dashboard data');
+      if (!silent) toast.error('Failed to load dashboard data');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchDashboardData();
+    setRefreshing(false);
+    toast.success('Dashboard refreshed!');
   };
 
   const containerVariants = {
@@ -96,9 +111,20 @@ const Dashboard = () => {
 
   return (
     <div data-testid="dashboard-page">
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold text-foreground mb-2">Welcome back, {user?.nickname || 'User'}!</h1>
-        <p className="text-muted-foreground">Here's what's happening with your MercadoLibre store today.</p>
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-4xl font-bold text-foreground mb-2">Welcome back, {user?.nickname || 'User'}!</h1>
+          <p className="text-muted-foreground">Here's what's happening with your MercadoLibre store today.</p>
+        </div>
+        <Button 
+          onClick={handleRefresh} 
+          variant="outline"
+          disabled={refreshing}
+          data-testid="dashboard-refresh-button"
+        >
+          <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
       </div>
 
       <motion.div

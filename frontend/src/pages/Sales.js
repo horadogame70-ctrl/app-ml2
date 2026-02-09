@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { TrendingUp, DollarSign, Package, Award } from 'lucide-react';
+import { TrendingUp, DollarSign, Package, Award, RefreshCw, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   BarChart,
@@ -22,6 +22,7 @@ const API = `${BACKEND_URL}/api`;
 const Sales = () => {
   const [salesData, setSalesData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     fetchSalesData();
@@ -38,6 +39,36 @@ const Sales = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchSalesData();
+    setRefreshing(false);
+    toast.success('Sales data refreshed!');
+  };
+
+  const exportSalesToCSV = () => {
+    const headers = ['Rank', 'ID', 'Title', 'Sold Quantity', 'Price', 'Revenue'];
+    const csvContent = [
+      headers.join(','),
+      ...(salesData?.top_selling_items || []).map((item, index) => [
+        index + 1,
+        item.id,
+        `"${item.title.replace(/"/g, '""')}"`,
+        item.sold_quantity,
+        item.price,
+        item.revenue
+      ].join(','))
+    ].join('\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sales_report_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    toast.success('Sales report exported!');
   };
 
   const formatCurrency = (value, currency = 'BRL') => {
@@ -97,9 +128,31 @@ const Sales = () => {
 
   return (
     <div data-testid="sales-page">
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold text-foreground mb-2">Sales Analytics</h1>
-        <p className="text-muted-foreground">Track your sales performance and top-selling products</p>
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-4xl font-bold text-foreground mb-2">Sales Analytics</h1>
+          <p className="text-muted-foreground">Track your sales performance and top-selling products</p>
+        </div>
+        <div className="flex space-x-2">
+          <Button 
+            onClick={exportSalesToCSV} 
+            variant="outline"
+            disabled={!salesData || salesData.top_selling_items?.length === 0}
+            data-testid="export-sales-button"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Export
+          </Button>
+          <Button 
+            onClick={handleRefresh} 
+            variant="outline"
+            disabled={refreshing}
+            data-testid="sales-refresh-button"
+          >
+            <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
