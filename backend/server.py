@@ -554,31 +554,16 @@ async def get_promotions():
                 discount_percentage = 0
                 promo_type = ""
                 
+                # Only detect actual price discounts as promotions
                 if original_price and original_price > price:
                     has_promotion = True
                     discount_percentage = ((original_price - price) / original_price) * 100
-                    promo_type = "Price Discount"
                 elif base_price > price and base_price != price:
                     has_promotion = True
                     discount_percentage = ((base_price - price) / base_price) * 100
-                    promo_type = "Base Price Discount"
                 elif len(deal_ids) > 0:
                     has_promotion = True
                     discount_percentage = 0
-                    promo_type = "MercadoLibre Deal"
-                elif "standard_price_by_quantity" in tags:
-                    has_promotion = True
-                    discount_percentage = 0
-                    promo_type = "Bulk Discount"
-                elif "deal" in tags or "promotion" in tags or "discount" in tags:
-                    has_promotion = True
-                    discount_percentage = 0
-                    promo_type = "Tagged Promotion"
-                elif "gold_pro" in listing_type or "gold_special" in listing_type or "gold_premium" in listing_type:
-                    if free_shipping:
-                        has_promotion = True
-                        discount_percentage = 0
-                        promo_type = "Premium Listing + Free Shipping"
                 
                 if has_promotion:
                     promotion_listing = {
