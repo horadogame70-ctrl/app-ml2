@@ -708,18 +708,24 @@ async def get_orders_revenue():
                 break
         
         total_revenue = 0.0
+        gross_revenue = 0.0
         total_orders = len(all_orders)
         paid_orders = 0
+        cancelled_orders = 0
         currency_id = "BRL"
         
         for order in all_orders:
             try:
                 status = order.get("status", "")
+                order_total = order.get("total_amount", 0) or 0
+                currency_id = order.get("currency_id", "BRL")
+                gross_revenue += order_total
+                
                 if status in ["paid", "approved", "delivered"]:
-                    order_total = order.get("total_amount", 0)
                     total_revenue += order_total
                     paid_orders += 1
-                    currency_id = order.get("currency_id", "BRL")
+                elif status == "cancelled":
+                    cancelled_orders += 1
             except Exception as e:
                 continue
         
@@ -728,7 +734,9 @@ async def get_orders_revenue():
         return {
             "total_orders": total_orders,
             "paid_orders": paid_orders,
+            "cancelled_orders": cancelled_orders,
             "total_revenue": total_revenue,
+            "gross_revenue": gross_revenue,
             "currency_id": currency_id,
             "orders_checked": len(all_orders)
         }
