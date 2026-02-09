@@ -518,15 +518,16 @@ async def get_listing_detail(item_id: str):
 @api_router.get("/promotions")
 async def get_promotions():
     try:
-        logger.info("Fetching listings with promotions using multiple detection methods")
+        logger.info("Fetching listings with promotions using /prices endpoint")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
+        # Fetch all item IDs
         all_item_ids = []
         offset = 0
         limit = 50
         
-        while offset < 200:
+        while True:
             response = await mercadolibre_client.get_user_listings(
                 user_id=user_id,
                 offset=offset,
@@ -537,49 +538,76 @@ async def get_promotions():
                 break
             all_item_ids.extend(results)
             offset += limit
-            if len(results) < limit:
+            total_available = response.get("paging", {}).get("total", 0)
+            if len(results) < limit or offset >= total_available:
                 break
         
         promotions = []
         
-        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in all_item_ids]
-        details_list = await asyncio.gather(*tasks, return_exceptions=True)
+        # Fetch details and prices in parallel
+        details_tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in all_item_ids]
+        prices_tasks = [mercadolibre_client.get_item_prices(item_id) for item_id in all_item_ids]
         
-        for details in details_list:
+        details_list = await asyncio.gather(*details_tasks, return_exceptions=True)
+        prices_list = await asyncio.gather(*prices_tasks, return_exceptions=True)
+        
+        for details, prices_data in zip(details_list, prices_list):
             if isinstance(details, Exception):
                 continue
             
             try:
-                price = details.get("price", 0)
-                original_price = details.get("original_price")
-                base_price = details.get("base_price", price)
-                deal_ids = details.get("deal_ids", [])
-                tags = details.get("tags", [])
-                shipping = details.get("shipping", {})
-                free_shipping = shipping.get("free_shipping", False)
-                listing_type = details.get("listing_type_id", "")
+                item_id = details.get("id")
                 
+                # Check prices endpoint for promotions
                 has_promotion = False
+                promo_price = None
+                regular_price = None
                 discount_percentage = 0
-                promo_type = ""
+                promo_start = None
+                promo_end = None
                 
-                # Only detect actual price discounts as promotions
-                if original_price and original_price > price:
-                    has_promotion = True
-                    discount_percentage = ((original_price - price) / original_price) * 100
-                elif base_price > price and base_price != price:
-                    has_promotion = True
-                    discount_percentage = ((base_price - price) / base_price) * 100
-                elif len(deal_ids) > 0:
-                    has_promotion = True
-                    discount_percentage = 0
+                if not isinstance(prices_data, Exception):
+                    prices = prices_data.get("prices", [])
+                    for price_info in prices:
+                        if price_info.get("type") == "promotion":
+                            promo_price = price_info.get("amount")
+                            regular_price = price_info.get("regular_amount")
+                            promo_start = price_info.get("conditions", {}).get("start_time")
+                            promo_end = price_info.get("conditions", {}).get("end_time")
+                            if promo_price and regular_price and regular_price > promo_price:
+                                has_promotion = True
+                                discount_percentage = ((regular_price - promo_price) / regular_price) * 100
+                            break
+                
+                # Fallback: check original_price from item details
+                if not has_promotion:
+                    price = details.get("price", 0)
+                    original_price = details.get("original_price")
+                    base_price = details.get("base_price", price)
+                    deal_ids = details.get("deal_ids", [])
+                    
+                    if original_price and original_price > price:
+                        has_promotion = True
+                        promo_price = price
+                        regular_price = original_price
+                        discount_percentage = ((original_price - price) / original_price) * 100
+                    elif base_price > price and base_price != price:
+                        has_promotion = True
+                        promo_price = price
+                        regular_price = base_price
+                        discount_percentage = ((base_price - price) / base_price) * 100
+                    elif len(deal_ids) > 0:
+                        has_promotion = True
+                        promo_price = price
+                        regular_price = price
+                        discount_percentage = 0
                 
                 if has_promotion:
                     promotion_listing = {
-                        "id": details.get("id"),
+                        "id": item_id,
                         "title": details.get("title"),
-                        "price": price,
-                        "original_price": original_price or base_price,
+                        "price": promo_price,
+                        "original_price": regular_price,
                         "currency_id": details.get("currency_id"),
                         "sold_quantity": details.get("sold_quantity", 0),
                         "available_quantity": details.get("available_quantity", 0),
@@ -587,11 +615,13 @@ async def get_promotions():
                         "permalink": details.get("permalink"),
                         "has_promotion": True,
                         "discount_percentage": round(discount_percentage, 1),
-                        "promotion_label": f"{round(discount_percentage)}% OFF" if discount_percentage > 0 else promo_type,
-                        "promotion_type": promo_type
+                        "promotion_label": f"{round(discount_percentage)}% OFF" if discount_percentage > 0 else "Deal",
+                        "promo_start": promo_start,
+                        "promo_end": promo_end
                     }
                     promotions.append(promotion_listing)
             except Exception as e:
+                logger.warning(f"Error processing item: {str(e)}")
                 continue
         
         logger.info(f"Found {len(promotions)} listings with promotions")
