@@ -215,10 +215,10 @@ async def get_sales_metrics():
         response = await mercadolibre_client.get_user_listings(
             user_id=user_id,
             offset=0,
-            limit=50
+            limit=30
         )
         
-        results = response.get("results", [])
+        results = response.get("results", [])[:20]
         
         total_sales = 0
         total_revenue = 0.0
@@ -230,7 +230,6 @@ async def get_sales_metrics():
         
         for details in details_list:
             if isinstance(details, Exception):
-                logger.error(f"Error processing sales data: {str(details)}")
                 continue
             
             try:
@@ -251,7 +250,6 @@ async def get_sales_metrics():
                         "thumbnail": details.get("thumbnail")
                     })
             except Exception as e:
-                logger.error(f"Error processing item data: {str(e)}")
                 continue
         
         items_data.sort(key=lambda x: x["sold_quantity"], reverse=True)
