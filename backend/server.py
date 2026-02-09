@@ -284,10 +284,10 @@ async def get_dashboard_summary():
         response = await mercadolibre_client.get_user_listings(
             user_id=user_id,
             offset=0,
-            limit=50
+            limit=30
         )
         
-        results = response.get("results", [])
+        results = response.get("results", [])[:20]
         total_listings = response.get("paging", {}).get("total", len(results))
         
         total_sales = 0
@@ -300,7 +300,6 @@ async def get_dashboard_summary():
         
         for details in details_list:
             if isinstance(details, Exception):
-                logger.error(f"Error processing summary data: {str(details)}")
                 continue
             
             try:
@@ -314,7 +313,6 @@ async def get_dashboard_summary():
                 if details.get("deal_ids"):
                     active_promotions += 1
             except Exception as e:
-                logger.error(f"Error processing summary item: {str(e)}")
                 continue
         
         return {
