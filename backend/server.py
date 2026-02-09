@@ -154,6 +154,71 @@ async def get_all_listings(
             detail=f"Failed to fetch listings: {str(e)}"
         )
 
+@api_router.get("/listings/without-promotions")
+async def get_listings_without_promotions(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100)
+):
+    try:
+        logger.info("Fetching listings without promotions")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=100
+        )
+        
+        results = response.get("results", [])[:50]
+        
+        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+        details_list = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        regular_listings = []
+        for details in details_list:
+            if isinstance(details, Exception):
+                continue
+            
+            try:
+                deal_ids = details.get("deal_ids", [])
+                
+                if not deal_ids or len(deal_ids) == 0:
+                    listing = {
+                        "id": details.get("id"),
+                        "title": details.get("title"),
+                        "price": details.get("price"),
+                        "currency_id": details.get("currency_id"),
+                        "available_quantity": details.get("available_quantity", 0),
+                        "sold_quantity": details.get("sold_quantity", 0),
+                        "thumbnail": details.get("thumbnail"),
+                        "permalink": details.get("permalink"),
+                        "status": details.get("status", "active"),
+                        "date_created": details.get("date_created"),
+                        "condition": details.get("condition"),
+                        "listing_type_id": details.get("listing_type_id")
+                    }
+                    regular_listings.append(listing)
+            except Exception as e:
+                continue
+        
+        start_idx = offset
+        end_idx = min(offset + limit, len(regular_listings))
+        paginated = regular_listings[start_idx:end_idx]
+        
+        return {
+            "listings": paginated,
+            "total": len(regular_listings),
+            "offset": offset,
+            "limit": limit
+        }
+    except Exception as e:
+        logger.error(f"Error fetching regular listings: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch regular listings: {str(e)}"
+        )
+
 @api_router.get("/listings/no-sales")
 async def get_no_sales_listings(
     days: int = Query(30, description="Number of days to check for no sales")
