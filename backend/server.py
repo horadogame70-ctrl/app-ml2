@@ -35,13 +35,37 @@ logger = logging.getLogger(__name__)
 async def root():
     return {"message": "MercadoLibre Dashboard API"}
 
+@api_router.get("/cache/stats")
+async def get_cache_stats():
+    """Retorna estatísticas do cache"""
+    return cache.get_stats()
+
+@api_router.post("/cache/clear")
+async def clear_cache():
+    """Limpa todo o cache"""
+    await cache.clear()
+    return {"message": "Cache cleared successfully"}
+
+@api_router.post("/cache/clear/{prefix}")
+async def clear_cache_prefix(prefix: str):
+    """Limpa cache por prefixo"""
+    count = await cache.clear_prefix(prefix)
+    return {"message": f"Cleared {count} cache entries with prefix '{prefix}'"}
+
 @api_router.get("/user/profile", response_model=UserProfile)
 async def get_user_profile():
     try:
+        # Tenta obter do cache primeiro
+        cache_key = "user_profile"
+        cached = await cache.get(cache_key)
+        if cached:
+            logger.info("User profile from cache")
+            return UserProfile(**cached)
+        
         logger.info("Fetching authenticated user profile")
         user_data = await mercadolibre_client.get_my_user()
         
-        return UserProfile(
+        profile = UserProfile(
             id=user_data.get("id"),
             nickname=user_data.get("nickname"),
             first_name=user_data.get("first_name"),
@@ -50,6 +74,11 @@ async def get_user_profile():
             email=user_data.get("email"),
             points=user_data.get("points")
         )
+        
+        # Salva no cache
+        await cache.set(cache_key, profile.dict(), CacheConfig.USER_PROFILE)
+        
+        return profile
     except Exception as e:
         logger.error(f"Error fetching user profile: {str(e)}")
         raise HTTPException(
