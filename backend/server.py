@@ -11,6 +11,7 @@ import asyncio
 from config import get_settings
 from models import ProductListing, UserProfile, SalesMetrics
 from mercadolibre_client import mercadolibre_client
+from cache import cache, CacheConfig
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
