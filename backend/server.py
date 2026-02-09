@@ -158,10 +158,10 @@ async def get_promotions():
         response = await mercadolibre_client.get_user_listings(
             user_id=user_id,
             offset=0,
-            limit=50
+            limit=30
         )
         
-        results = response.get("results", [])
+        results = response.get("results", [])[:20]
         promotions = []
         
         tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
@@ -169,7 +169,6 @@ async def get_promotions():
         
         for details in details_list:
             if isinstance(details, Exception):
-                logger.error(f"Error processing listing: {str(details)}")
                 continue
             
             try:
@@ -191,7 +190,6 @@ async def get_promotions():
                     }
                     promotions.append(promotion_listing)
             except Exception as e:
-                logger.error(f"Error processing promotion: {str(e)}")
                 continue
         
         return {
