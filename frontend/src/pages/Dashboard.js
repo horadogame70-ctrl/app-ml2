@@ -15,16 +15,19 @@ const Dashboard = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [insights, setInsights] = useState([]);
   const [ordersRevenue, setOrdersRevenue] = useState(null);
+  const [promotionsCount, setPromotionsCount] = useState(null);
 
   useEffect(() => {
     fetchDashboardData();
     fetchInsights();
     fetchOrdersRevenue();
+    fetchPromotionsCount();
     
     const interval = setInterval(() => {
       fetchDashboardData(true);
       fetchInsights(true);
       fetchOrdersRevenue(true);
+      fetchPromotionsCount(true);
     }, 300000);
     
     return () => clearInterval(interval);
@@ -58,6 +61,15 @@ const Dashboard = () => {
     }
   };
 
+  const fetchPromotionsCount = async (silent = false) => {
+    try {
+      const response = await axios.get(`${API}/promotions/count`);
+      setPromotionsCount(response.data.count);
+    } catch (error) {
+      console.error('Error fetching promotions count:', error);
+    }
+  };
+
   const fetchInsights = async (silent = false) => {
     try {
       const response = await axios.get(`${API}/insights/dashboard`);
@@ -73,6 +85,7 @@ const Dashboard = () => {
     await fetchDashboardData();
     await fetchInsights();
     await fetchOrdersRevenue();
+    await fetchPromotionsCount();
     setRefreshing(false);
     toast.success('Dashboard refreshed!');
   };
