@@ -852,7 +852,7 @@ async def get_orders_revenue():
         
         logger.info(f"Calculated revenue from {paid_orders} paid orders (of {total_orders} total): {total_revenue}")
         
-        return {
+        result = {
             "total_orders": total_orders,
             "paid_orders": paid_orders,
             "cancelled_orders": cancelled_orders,
@@ -861,6 +861,11 @@ async def get_orders_revenue():
             "currency_id": currency_id,
             "orders_checked": len(all_orders)
         }
+        
+        # Salva no cache
+        await cache.set(cache_key, result, CacheConfig.ORDERS_REVENUE)
+        
+        return result
     except Exception as e:
         logger.error(f"Error fetching orders revenue: {str(e)}")
         raise HTTPException(
@@ -871,6 +876,13 @@ async def get_orders_revenue():
 @api_router.get("/dashboard/summary")
 async def get_dashboard_summary():
     try:
+        # Tenta obter do cache primeiro
+        cache_key = "dashboard_summary"
+        cached = await cache.get(cache_key)
+        if cached:
+            logger.info("Dashboard summary from cache")
+            return cached
+        
         logger.info("Fetching dashboard summary - fast version")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
