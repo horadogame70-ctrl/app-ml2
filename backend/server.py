@@ -788,6 +788,9 @@ async def get_dashboard_summary():
                 base_price = details.get("base_price", price)
                 tags = details.get("tags", [])
                 deal_ids = details.get("deal_ids", [])
+                shipping = details.get("shipping", {})
+                free_shipping = shipping.get("free_shipping", False)
+                listing_type = details.get("listing_type_id", "")
                 
                 total_sales += sold_qty
                 total_revenue += sold_qty * price
@@ -800,7 +803,8 @@ async def get_dashboard_summary():
                     "standard_price_by_quantity" in tags or
                     "deal" in tags or 
                     "promotion" in tags or 
-                    "discount" in tags
+                    "discount" in tags or
+                    (("gold_pro" in listing_type or "gold_special" in listing_type or "gold_premium" in listing_type) and free_shipping)
                 )
                 if has_promotion:
                     active_promotions += 1
