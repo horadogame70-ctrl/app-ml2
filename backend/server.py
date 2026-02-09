@@ -793,21 +793,88 @@ async def get_orders_revenue():
 @api_router.get("/dashboard/summary")
 async def get_dashboard_summary():
     try:
-        logger.info("Fetching dashboard summary - getting ALL listings including inactive")
+        logger.info("Fetching dashboard summary - fast version")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
-        # Fetch active listings
-        active_item_ids = []
-        offset = 0
-        limit = 50
+        # Fetch active listings count
+        active_response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=1,
+            status="active"
+        )
+        active_count = active_response.get("paging", {}).get("total", 0)
         
-        while True:
-            response = await mercadolibre_client.get_user_listings(
-                user_id=user_id,
-                offset=offset,
-                limit=limit,
-                status="active"
+        # Fetch inactive listings count
+        inactive_response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=1,
+            status="inactive"
+        )
+        inactive_count = inactive_response.get("paging", {}).get("total", 0)
+        
+        # Fetch paused listings count
+        paused_response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=1,
+            status="paused"
+        )
+        paused_count = paused_response.get("paging", {}).get("total", 0)
+        
+        # Fetch closed listings count
+        closed_response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=1,
+            status="closed"
+        )
+        closed_count = closed_response.get("paging", {}).get("total", 0)
+        
+        total_inactive = inactive_count + paused_count + closed_count
+        total_all_listings = active_count + total_inactive
+        
+        # Fetch sample of items for sales count
+        sample_response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=50,
+            status="active"
+        )
+        sample_ids = sample_response.get("results", [])
+        
+        total_sales = 0
+        total_revenue = 0.0
+        currency_id = "BRL"
+        
+        if sample_ids:
+            tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in sample_ids]
+            details_list = await asyncio.gather(*tasks, return_exceptions=True)
+            
+            for details in details_list:
+                if isinstance(details, Exception):
+                    continue
+                try:
+                    total_sales += details.get("sold_quantity", 0)
+                    total_revenue += details.get("sold_quantity", 0) * details.get("price", 0)
+                    currency_id = details.get("currency_id", "BRL")
+                except:
+                    continue
+        
+        # Note: Promotions count will be fetched from /api/promotions/count endpoint
+        logger.info(f"Summary: {active_count} active, {total_inactive} inactive")
+        
+        return {
+            "total_listings": active_count,
+            "total_inactive": total_inactive,
+            "total_all_listings": total_all_listings,
+            "total_sales": total_sales,
+            "total_revenue": total_revenue,
+            "active_promotions": 0,  # Will be fetched separately
+            "currency_id": currency_id
+        }
             )
             results = response.get("results", [])
             if not results:
