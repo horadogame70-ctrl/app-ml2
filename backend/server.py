@@ -181,13 +181,16 @@ async def get_listings_without_promotions(
                 continue
             
             try:
-                deal_ids = details.get("deal_ids", [])
+                price = details.get("price", 0)
+                original_price = details.get("original_price")
                 
-                if not deal_ids or len(deal_ids) == 0:
+                has_promotion = original_price and original_price > price
+                
+                if not has_promotion:
                     listing = {
                         "id": details.get("id"),
                         "title": details.get("title"),
-                        "price": details.get("price"),
+                        "price": price,
                         "currency_id": details.get("currency_id"),
                         "available_quantity": details.get("available_quantity", 0),
                         "sold_quantity": details.get("sold_quantity", 0),
