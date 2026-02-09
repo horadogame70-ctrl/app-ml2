@@ -502,10 +502,10 @@ async def get_promotions():
         response = await mercadolibre_client.get_user_listings(
             user_id=user_id,
             offset=0,
-            limit=30
+            limit=50
         )
         
-        results = response.get("results", [])[:20]
+        results = response.get("results", [])[:30]
         promotions = []
         
         tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
@@ -516,21 +516,25 @@ async def get_promotions():
                 continue
             
             try:
-                deal_ids = details.get("deal_ids", [])
-                if deal_ids and len(deal_ids) > 0:
+                price = details.get("price", 0)
+                original_price = details.get("original_price")
+                
+                if original_price and original_price > price:
+                    discount_percentage = ((original_price - price) / original_price) * 100
+                    
                     promotion_listing = {
                         "id": details.get("id"),
                         "title": details.get("title"),
-                        "price": details.get("price"),
-                        "original_price": details.get("original_price"),
+                        "price": price,
+                        "original_price": original_price,
                         "currency_id": details.get("currency_id"),
                         "sold_quantity": details.get("sold_quantity", 0),
                         "available_quantity": details.get("available_quantity", 0),
                         "thumbnail": details.get("thumbnail"),
                         "permalink": details.get("permalink"),
                         "has_promotion": True,
-                        "promotion_label": "Active Promotion",
-                        "deal_ids": deal_ids
+                        "discount_percentage": round(discount_percentage, 1),
+                        "promotion_label": f"{round(discount_percentage)}% OFF"
                     }
                     promotions.append(promotion_listing)
             except Exception as e:
