@@ -699,10 +699,15 @@ async def get_promotions():
         
         logger.info(f"Found {len(promotions)} listings with promotions")
         
-        return {
+        result = {
             "promotions": promotions,
             "total": len(promotions)
         }
+        
+        # Salva no cache
+        await cache.set(cache_key, result, CacheConfig.PROMOTIONS)
+        
+        return result
     except Exception as e:
         logger.error(f"Error fetching promotions: {str(e)}")
         raise HTTPException(
@@ -713,6 +718,13 @@ async def get_promotions():
 @api_router.get("/sales")
 async def get_sales_metrics():
     try:
+        # Tenta obter do cache primeiro
+        cache_key = "sales_metrics"
+        cached = await cache.get(cache_key)
+        if cached:
+            logger.info("Sales metrics from cache")
+            return cached
+        
         logger.info("Calculating sales metrics")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
