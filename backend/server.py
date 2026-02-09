@@ -88,34 +88,58 @@ async def get_all_listings(
         results = response.get("results", [])
         
         listings = []
-        for item_id in results:
-            try:
-                if isinstance(item_id, str):
-                    details = await mercadolibre_client.get_listing_details(item_id)
-                else:
-                    details = item_id
+        if isinstance(results[0] if results else None, str):
+            tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+            details_list = await asyncio.gather(*tasks, return_exceptions=True)
+            
+            for details in details_list:
+                if isinstance(details, Exception):
+                    continue
                 
-                listing = ProductListing(
-                    id=details.get("id"),
-                    title=details.get("title"),
-                    category_id=details.get("category_id"),
-                    price=details.get("price"),
-                    currency_id=details.get("currency_id"),
-                    available_quantity=details.get("available_quantity", 0),
-                    sold_quantity=details.get("sold_quantity", 0),
-                    condition=details.get("condition"),
-                    thumbnail=details.get("thumbnail"),
-                    permalink=details.get("permalink"),
-                    status=details.get("status", "active"),
-                    listing_type_id=details.get("listing_type_id"),
-                    date_created=details.get("date_created"),
-                    last_updated=details.get("last_updated"),
-                    seller_id=user_data.get("id")
-                )
-                listings.append(listing)
-            except Exception as e:
-                logger.error(f"Error fetching listing details: {str(e)}")
-                continue
+                try:
+                    listing = ProductListing(
+                        id=details.get("id"),
+                        title=details.get("title"),
+                        category_id=details.get("category_id"),
+                        price=details.get("price"),
+                        currency_id=details.get("currency_id"),
+                        available_quantity=details.get("available_quantity", 0),
+                        sold_quantity=details.get("sold_quantity", 0),
+                        condition=details.get("condition"),
+                        thumbnail=details.get("thumbnail"),
+                        permalink=details.get("permalink"),
+                        status=details.get("status", "active"),
+                        listing_type_id=details.get("listing_type_id"),
+                        date_created=details.get("date_created"),
+                        last_updated=details.get("last_updated"),
+                        seller_id=user_data.get("id")
+                    )
+                    listings.append(listing)
+                except Exception as e:
+                    continue
+        else:
+            for details in results:
+                try:
+                    listing = ProductListing(
+                        id=details.get("id"),
+                        title=details.get("title"),
+                        category_id=details.get("category_id"),
+                        price=details.get("price"),
+                        currency_id=details.get("currency_id"),
+                        available_quantity=details.get("available_quantity", 0),
+                        sold_quantity=details.get("sold_quantity", 0),
+                        condition=details.get("condition"),
+                        thumbnail=details.get("thumbnail"),
+                        permalink=details.get("permalink"),
+                        status=details.get("status", "active"),
+                        listing_type_id=details.get("listing_type_id"),
+                        date_created=details.get("date_created"),
+                        last_updated=details.get("last_updated"),
+                        seller_id=user_data.get("id")
+                    )
+                    listings.append(listing)
+                except Exception as e:
+                    continue
         
         return {
             "listings": listings,
