@@ -750,7 +750,7 @@ async def get_dashboard_summary():
         offset = 0
         limit = 50
         
-        while offset < 200:
+        while True:
             response = await mercadolibre_client.get_user_listings(
                 user_id=user_id,
                 offset=offset,
