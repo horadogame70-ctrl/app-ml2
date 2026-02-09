@@ -164,15 +164,28 @@ async def get_listings_without_promotions(
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
-        response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=100
-        )
+        # Fetch all item IDs first
+        all_item_ids = []
+        api_offset = 0
+        api_limit = 50
         
-        results = response.get("results", [])[:50]
+        while True:
+            response = await mercadolibre_client.get_user_listings(
+                user_id=user_id,
+                offset=api_offset,
+                limit=api_limit
+            )
+            results = response.get("results", [])
+            if not results:
+                break
+            all_item_ids.extend(results)
+            api_offset += api_limit
+            
+            total_available = response.get("paging", {}).get("total", 0)
+            if len(results) < api_limit or api_offset >= total_available:
+                break
         
-        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in all_item_ids]
         details_list = await asyncio.gather(*tasks, return_exceptions=True)
         
         regular_listings = []
