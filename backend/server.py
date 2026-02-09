@@ -775,12 +775,23 @@ async def get_dashboard_summary():
                 price = details.get("price", 0)
                 original_price = details.get("original_price")
                 base_price = details.get("base_price", price)
+                tags = details.get("tags", [])
+                deal_ids = details.get("deal_ids", [])
                 
                 total_sales += sold_qty
                 total_revenue += sold_qty * price
                 currency_id = details.get("currency_id", "BRL")
                 
-                if (original_price and original_price > price) or (base_price > price and base_price != price):
+                has_promotion = (
+                    (original_price and original_price > price) or 
+                    (base_price > price and base_price != price) or
+                    len(deal_ids) > 0 or
+                    "standard_price_by_quantity" in tags or
+                    "deal" in tags or 
+                    "promotion" in tags or 
+                    "discount" in tags
+                )
+                if has_promotion:
                     active_promotions += 1
             except Exception as e:
                 continue
