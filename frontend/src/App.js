@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import Dashboard from '@/pages/Dashboard';
 import Listings from '@/pages/Listings';
+import RegularListings from '@/pages/RegularListings';
 import Promotions from '@/pages/Promotions';
 import NoSales from '@/pages/NoSales';
 import Sales from '@/pages/Sales';
@@ -17,6 +18,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/listings" element={<Listings />} />
+          <Route path="/regular-listings" element={<RegularListings />} />
           <Route path="/promotions" element={<Promotions />} />
           <Route path="/no-sales" element={<NoSales />} />
           <Route path="/sales" element={<Sales />} />
