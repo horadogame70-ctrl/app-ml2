@@ -279,7 +279,7 @@ async def get_dashboard_summary():
         response = await mercadolibre_client.get_user_listings(
             user_id=user_id,
             offset=0,
-            limit=100
+            limit=50
         )
         
         results = response.get("results", [])
@@ -290,9 +290,15 @@ async def get_dashboard_summary():
         active_promotions = 0
         currency_id = "BRL"
         
-        for item_id in results[:50]:
+        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+        details_list = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        for details in details_list:
+            if isinstance(details, Exception):
+                logger.error(f"Error processing summary data: {str(details)}")
+                continue
+            
             try:
-                details = await mercadolibre_client.get_listing_details(item_id)
                 sold_qty = details.get("sold_quantity", 0)
                 price = details.get("price", 0)
                 
@@ -303,7 +309,7 @@ async def get_dashboard_summary():
                 if details.get("deal_ids"):
                     active_promotions += 1
             except Exception as e:
-                logger.error(f"Error processing summary data: {str(e)}")
+                logger.error(f"Error processing summary item: {str(e)}")
                 continue
         
         return {
