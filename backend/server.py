@@ -502,16 +502,27 @@ async def get_promotions():
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
-        response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=50
-        )
+        all_item_ids = []
+        offset = 0
+        limit = 50
         
-        results = response.get("results", [])[:30]
+        while offset < 200:
+            response = await mercadolibre_client.get_user_listings(
+                user_id=user_id,
+                offset=offset,
+                limit=limit
+            )
+            results = response.get("results", [])
+            if not results:
+                break
+            all_item_ids.extend(results)
+            offset += limit
+            if len(results) < limit:
+                break
+        
         promotions = []
         
-        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in all_item_ids]
         details_list = await asyncio.gather(*tasks, return_exceptions=True)
         
         for details in details_list:
@@ -521,15 +532,18 @@ async def get_promotions():
             try:
                 price = details.get("price", 0)
                 original_price = details.get("original_price")
+                base_price = details.get("base_price", price)
                 
-                if original_price and original_price > price:
-                    discount_percentage = ((original_price - price) / original_price) * 100
+                comparison_price = original_price if original_price else base_price
+                
+                if comparison_price and comparison_price > price:
+                    discount_percentage = ((comparison_price - price) / comparison_price) * 100
                     
                     promotion_listing = {
                         "id": details.get("id"),
                         "title": details.get("title"),
                         "price": price,
-                        "original_price": original_price,
+                        "original_price": comparison_price,
                         "currency_id": details.get("currency_id"),
                         "sold_quantity": details.get("sold_quantity", 0),
                         "available_quantity": details.get("available_quantity", 0),
@@ -542,6 +556,8 @@ async def get_promotions():
                     promotions.append(promotion_listing)
             except Exception as e:
                 continue
+        
+        logger.info(f"Found {len(promotions)} listings with promotions")
         
         return {
             "promotions": promotions,
