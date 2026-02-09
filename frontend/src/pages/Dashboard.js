@@ -63,7 +63,7 @@ const Dashboard = () => {
 
   const fetchPromotionsCount = async (silent = false) => {
     try {
-      const response = await axios.get(`${API}/promotions/count`);
+      const response = await axios.get(`${API}/promotions/count`, { timeout: 120000 });
       setPromotionsCount(response.data.count);
     } catch (error) {
       console.error('Error fetching promotions count:', error);
