@@ -160,7 +160,7 @@ async def get_listings_without_promotions(
     limit: int = Query(50, ge=1, le=100)
 ):
     try:
-        logger.info("Fetching listings without promotions")
+        logger.info("Fetching listings without promotions using /prices endpoint")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
@@ -185,26 +185,45 @@ async def get_listings_without_promotions(
             if len(results) < api_limit or api_offset >= total_available:
                 break
         
-        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in all_item_ids]
-        details_list = await asyncio.gather(*tasks, return_exceptions=True)
+        # Fetch details and prices in parallel
+        details_tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in all_item_ids]
+        prices_tasks = [mercadolibre_client.get_item_prices(item_id) for item_id in all_item_ids]
+        
+        details_list = await asyncio.gather(*details_tasks, return_exceptions=True)
+        prices_list = await asyncio.gather(*prices_tasks, return_exceptions=True)
         
         regular_listings = []
-        for details in details_list:
+        for details, prices_data in zip(details_list, prices_list):
             if isinstance(details, Exception):
                 continue
             
             try:
                 price = details.get("price", 0)
-                original_price = details.get("original_price")
-                base_price = details.get("base_price", price)
-                deal_ids = details.get("deal_ids", [])
                 
-                # Only actual price discounts count as promotions
-                has_promotion = (
-                    (original_price and original_price > price) or 
-                    (base_price > price and base_price != price) or
-                    len(deal_ids) > 0
-                )
+                # Check for promotions using prices endpoint
+                has_promotion = False
+                
+                if not isinstance(prices_data, Exception):
+                    prices = prices_data.get("prices", [])
+                    for price_info in prices:
+                        if price_info.get("type") == "promotion":
+                            promo_price = price_info.get("amount")
+                            regular_price = price_info.get("regular_amount")
+                            if promo_price and regular_price and regular_price > promo_price:
+                                has_promotion = True
+                                break
+                
+                # Fallback check
+                if not has_promotion:
+                    original_price = details.get("original_price")
+                    base_price = details.get("base_price", price)
+                    deal_ids = details.get("deal_ids", [])
+                    
+                    has_promotion = (
+                        (original_price and original_price > price) or 
+                        (base_price > price and base_price != price) or
+                        len(deal_ids) > 0
+                    )
                 
                 if not has_promotion:
                     listing = {
