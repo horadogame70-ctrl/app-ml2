@@ -1,0 +1,173 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { motion } from 'framer-motion';
+import { Package, DollarSign, TrendingUp, Tag } from 'lucide-react';
+import { toast } from 'sonner';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+const Dashboard = () => {
+  const [summary, setSummary] = useState(null);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      const [summaryRes, userRes] = await Promise.all([
+        axios.get(`${API}/dashboard/summary`),
+        axios.get(`${API}/user/profile`)
+      ]);
+      setSummary(summaryRes.data);
+      setUser(userRes.data);
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+      toast.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.1
+      }
+    }
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 20 },
+    show: { opacity: 1, y: 0 }
+  };
+
+  const formatCurrency = (value, currency = 'BRL') => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: currency
+    }).format(value);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-96" data-testid="loading-spinner">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  const stats = [
+    {
+      title: 'Total Listings',
+      value: summary?.total_listings || 0,
+      icon: Package,
+      color: 'from-blue-500 to-blue-600',
+      testId: 'stat-total-listings'
+    },
+    {
+      title: 'Total Sales',
+      value: summary?.total_sales || 0,
+      icon: TrendingUp,
+      color: 'from-green-500 to-green-600',
+      testId: 'stat-total-sales'
+    },
+    {
+      title: 'Total Revenue',
+      value: formatCurrency(summary?.total_revenue || 0, summary?.currency_id),
+      icon: DollarSign,
+      color: 'from-yellow-500 to-yellow-600',
+      testId: 'stat-total-revenue'
+    },
+    {
+      title: 'Active Promotions',
+      value: summary?.active_promotions || 0,
+      icon: Tag,
+      color: 'from-purple-500 to-purple-600',
+      testId: 'stat-active-promotions'
+    }
+  ];
+
+  return (
+    <div data-testid="dashboard-page">
+      <div className="mb-8">
+        <h1 className="text-4xl font-bold text-foreground mb-2">Welcome back, {user?.nickname || 'User'}!</h1>
+        <p className="text-muted-foreground">Here's what's happening with your MercadoLibre store today.</p>
+      </div>
+
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+      >
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <motion.div
+              key={stat.title}
+              variants={itemVariants}
+              whileHover={{ y: -4, transition: { duration: 0.2 } }}
+              className="bg-card border border-border rounded-xl p-6 shadow-sm hover:border-primary/50 transition-colors"
+              data-testid={stat.testId}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className={`w-12 h-12 rounded-lg bg-gradient-to-br ${stat.color} flex items-center justify-center`}>
+                  <Icon className="w-6 h-6 text-white" />
+                </div>
+              </div>
+              <h3 className="text-sm font-medium text-muted-foreground mb-1">{stat.title}</h3>
+              <p className="text-2xl font-bold text-foreground">{stat.value}</p>
+            </motion.div>
+          );
+        })}
+      </motion.div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+        className="bg-card border border-border rounded-xl p-6 shadow-sm"
+      >
+        <h2 className="text-xl font-bold text-foreground mb-4">Quick Actions</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <a
+            href="/listings"
+            className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
+            data-testid="quick-action-view-listings"
+          >
+            <Package className="w-8 h-8 text-primary mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">View All Listings</h3>
+            <p className="text-sm text-muted-foreground">Browse and manage your products</p>
+          </a>
+          <a
+            href="/promotions"
+            className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
+            data-testid="quick-action-check-promotions"
+          >
+            <Tag className="w-8 h-8 text-primary mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">Check Promotions</h3>
+            <p className="text-sm text-muted-foreground">See active promotional campaigns</p>
+          </a>
+          <a
+            href="/sales"
+            className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
+            data-testid="quick-action-analyze-sales"
+          >
+            <TrendingUp className="w-8 h-8 text-primary mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">Analyze Sales</h3>
+            <p className="text-sm text-muted-foreground">View detailed sales analytics</p>
+          </a>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+export default Dashboard;
