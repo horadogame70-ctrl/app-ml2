@@ -138,7 +138,7 @@ const Dashboard = () => {
     },
     {
       title: 'Paid Orders Revenue',
-      value: formatCurrency(ordersRevenue?.total_revenue || 0, ordersRevenue?.currency_id || summary?.currency_id),
+      value: ordersRevenue ? formatCurrency(ordersRevenue.total_revenue || 0, ordersRevenue.currency_id || summary?.currency_id) : 'Loading...',
       subtitle: ordersRevenue?.gross_revenue ? `Gross: ${formatCurrency(ordersRevenue.gross_revenue, ordersRevenue.currency_id)}` : null,
       icon: DollarSign,
       color: 'from-yellow-500 to-yellow-600',
@@ -146,8 +146,8 @@ const Dashboard = () => {
     },
     {
       title: 'Active Promotions',
-      value: promotionsCount !== null ? promotionsCount : (summary?.active_promotions || 0),
-      subtitle: promotionsCount !== null ? 'Price discounts' : 'Loading...',
+      value: promotionsCount !== null ? promotionsCount : 'Loading...',
+      subtitle: promotionsCount !== null ? 'Price discounts' : null,
       icon: Tag,
       color: 'from-purple-500 to-purple-600',
       testId: 'stat-active-promotions'
