@@ -216,6 +216,199 @@ async def get_no_sales_listings(
             detail=f"Failed to fetch no-sales listings: {str(e)}"
         )
 
+@api_router.get("/market-analysis/{item_id}")
+async def get_market_analysis(item_id: str):
+    try:
+        logger.info(f"Analyzing market for item {item_id}")
+        
+        item_details = await mercadolibre_client.get_listing_details(item_id)
+        category_id = item_details.get("category_id")
+        user_price = item_details.get("price")
+        
+        search_response = await mercadolibre_client.search_listings(
+            seller_id="",
+            query=item_details.get("title", "").split()[:3],
+            offset=0,
+            limit=20,
+            sort="price_asc"
+        )
+        
+        competitors = []
+        for result in search_response.get("results", [])[:10]:
+            if result.get("id") != item_id:
+                competitors.append({
+                    "id": result.get("id"),
+                    "title": result.get("title"),
+                    "price": result.get("price"),
+                    "currency_id": result.get("currency_id"),
+                    "sold_quantity": result.get("sold_quantity", 0),
+                    "condition": result.get("condition"),
+                    "thumbnail": result.get("thumbnail"),
+                    "permalink": result.get("permalink")
+                })
+        
+        competitor_prices = [c["price"] for c in competitors if c["price"]]
+        avg_market_price = sum(competitor_prices) / len(competitor_prices) if competitor_prices else user_price
+        min_market_price = min(competitor_prices) if competitor_prices else user_price
+        max_market_price = max(competitor_prices) if competitor_prices else user_price
+        
+        price_position = "competitive"
+        if user_price < avg_market_price * 0.9:
+            price_position = "below_market"
+        elif user_price > avg_market_price * 1.1:
+            price_position = "above_market"
+        
+        recommendation = ""
+        if price_position == "above_market":
+            recommended_price = avg_market_price * 0.95
+            recommendation = f"Consider lowering price to around {recommended_price:.2f} to be more competitive"
+        elif price_position == "below_market":
+            recommended_price = avg_market_price * 0.98
+            recommendation = f"You could increase price to around {recommended_price:.2f} and still be competitive"
+        else:
+            recommendation = "Your price is well-positioned in the market"
+        
+        return {
+            "item": {
+                "id": item_id,
+                "title": item_details.get("title"),
+                "price": user_price,
+                "currency_id": item_details.get("currency_id")
+            },
+            "market_analysis": {
+                "average_price": avg_market_price,
+                "min_price": min_market_price,
+                "max_price": max_market_price,
+                "price_position": price_position,
+                "recommendation": recommendation,
+                "competitors_found": len(competitors)
+            },
+            "competitors": competitors[:5]
+        }
+    except Exception as e:
+        logger.error(f"Error analyzing market: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to analyze market: {str(e)}"
+        )
+
+@api_router.get("/insights/dashboard")
+async def get_dashboard_insights():
+    try:
+        logger.info("Generating dashboard insights")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        response = await mercadolibre_client.get_user_listings(
+            user_id=user_id,
+            offset=0,
+            limit=50
+        )
+        
+        results = response.get("results", [])[:30]
+        
+        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+        details_list = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        total_value = 0
+        low_stock_items = []
+        high_price_items = []
+        no_sales_items = []
+        best_performers = []
+        
+        for details in details_list:
+            if isinstance(details, Exception):
+                continue
+            
+            try:
+                price = details.get("price", 0)
+                available = details.get("available_quantity", 0)
+                sold = details.get("sold_quantity", 0)
+                
+                total_value += price * available
+                
+                if available <= 5 and available > 0:
+                    low_stock_items.append({
+                        "id": details.get("id"),
+                        "title": details.get("title"),
+                        "available": available
+                    })
+                
+                if price > 200:
+                    high_price_items.append({
+                        "id": details.get("id"),
+                        "title": details.get("title"),
+                        "price": price
+                    })
+                
+                if sold == 0:
+                    no_sales_items.append({
+                        "id": details.get("id"),
+                        "title": details.get("title")
+                    })
+                
+                if sold > 20:
+                    best_performers.append({
+                        "id": details.get("id"),
+                        "title": details.get("title"),
+                        "sold": sold
+                    })
+            except Exception as e:
+                continue
+        
+        insights = []
+        
+        if len(low_stock_items) > 0:
+            insights.append({
+                "type": "warning",
+                "title": "Low Stock Alert",
+                "message": f"{len(low_stock_items)} items have low stock (≤5 units)",
+                "action": "Restock soon to avoid missed sales",
+                "priority": "high"
+            })
+        
+        if len(no_sales_items) > 5:
+            insights.append({
+                "type": "info",
+                "title": "Products Need Attention",
+                "message": f"{len(no_sales_items)} items have no sales",
+                "action": "Review pricing, photos, or add promotions",
+                "priority": "medium"
+            })
+        
+        if len(best_performers) > 0:
+            insights.append({
+                "type": "success",
+                "title": "Top Performers",
+                "message": f"{len(best_performers)} items have 20+ sales",
+                "action": "Consider increasing stock for best sellers",
+                "priority": "low"
+            })
+        
+        insights.append({
+            "type": "info",
+            "title": "Inventory Value",
+            "message": f"Total inventory value: R$ {total_value:.2f}",
+            "action": "Optimize slow-moving inventory",
+            "priority": "medium"
+        })
+        
+        return {
+            "insights": insights,
+            "stats": {
+                "low_stock_count": len(low_stock_items),
+                "no_sales_count": len(no_sales_items),
+                "best_performers_count": len(best_performers),
+                "total_inventory_value": total_value
+            }
+        }
+    except Exception as e:
+        logger.error(f"Error generating insights: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate insights: {str(e)}"
+        )
+
 @api_router.get("/listings/{item_id}")
 async def get_listing_detail(item_id: str):
     try:
