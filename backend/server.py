@@ -956,7 +956,7 @@ async def get_dashboard_summary():
         # Note: Promotions count will be fetched from /api/promotions/count endpoint
         logger.info(f"Summary: {active_count} active, {total_inactive} inactive")
         
-        return {
+        result = {
             "total_listings": active_count,
             "total_inactive": total_inactive,
             "total_all_listings": total_all_listings,
@@ -965,6 +965,11 @@ async def get_dashboard_summary():
             "active_promotions": 0,  # Will be fetched separately
             "currency_id": currency_id
         }
+        
+        # Salva no cache
+        await cache.set(cache_key, result, CacheConfig.DASHBOARD_SUMMARY)
+        
+        return result
     except Exception as e:
         logger.error(f"Error fetching dashboard summary: {str(e)}")
         raise HTTPException(
@@ -976,6 +981,13 @@ async def get_dashboard_summary():
 async def get_promotions_count():
     """Lightweight endpoint to get promotions count using /prices endpoint"""
     try:
+        # Tenta obter do cache primeiro
+        cache_key = "promotions_count"
+        cached = await cache.get(cache_key)
+        if cached:
+            logger.info("Promotions count from cache")
+            return cached
+        
         logger.info("Fetching promotions count")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
@@ -1000,8 +1012,19 @@ async def get_promotions_count():
             if len(results) < limit or offset >= total_available:
                 break
         
-        # Fetch prices in parallel
-        prices_tasks = [mercadolibre_client.get_item_prices(item_id) for item_id in all_item_ids]
+        # Tenta usar preços já em cache
+        async def get_cached_prices(item_id):
+            item_cache_key = f"item_prices_{item_id}"
+            cached_item = await cache.get(item_cache_key)
+            if cached_item:
+                return cached_item.get("prices", {})
+            
+            prices_data = await mercadolibre_client.get_item_prices(item_id)
+            # Salva no cache para uso futuro
+            await cache.set(item_cache_key, {"details": {}, "prices": prices_data}, CacheConfig.ITEM_PRICES)
+            return prices_data
+        
+        prices_tasks = [get_cached_prices(item_id) for item_id in all_item_ids]
         prices_list = await asyncio.gather(*prices_tasks, return_exceptions=True)
         
         promotion_count = 0
