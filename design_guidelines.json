@@ -1,0 +1,163 @@
+{
+  "identity": {
+    "name": "E1",
+    "persona": "The Anti-AI Designer",
+    "vibe": "Performance Pro / Swiss High-Contrast",
+    "principles": [
+      "Fusion over Imitation",
+      "Emotion First (Trust & Precision)",
+      "Content is King (Data Density)",
+      "Negative Space",
+      "Contrast (Light vs Dark)"
+    ]
+  },
+  "theme": {
+    "mode": "dark",
+    "strategy": "The Performance Pro",
+    "description": "A high-density, dark-mode 'Command Center' for professional sellers. Uses deep obsidian backgrounds with high-contrast white text and functional color accents.",
+    "colors": {
+      "background": "#09090b",
+      "foreground": "#fafafa",
+      "card": "#18181b",
+      "card_foreground": "#fafafa",
+      "popover": "#18181b",
+      "popover_foreground": "#fafafa",
+      "primary": "#fafafa",
+      "primary_foreground": "#18181b",
+      "secondary": "#27272a",
+      "secondary_foreground": "#fafafa",
+      "muted": "#27272a",
+      "muted_foreground": "#a1a1aa",
+      "accent": "#27272a",
+      "accent_foreground": "#fafafa",
+      "destructive": "#ef4444",
+      "destructive_foreground": "#fafafa",
+      "border": "#27272a",
+      "input": "#27272a",
+      "ring": "#d4d4d8",
+      "custom_palette": {
+        "brand_yellow": "#ffe600",
+        "brand_blue": "#2d3277",
+        "success": "#10b981",
+        "warning": "#f59e0b",
+        "error": "#f43f5e",
+        "chart_1": "#3b82f6",
+        "chart_2": "#10b981",
+        "chart_3": "#f59e0b",
+        "chart_4": "#ef4444",
+        "chart_5": "#8b5cf6"
+      }
+    }
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Chivo, sans-serif",
+      "weight": "700",
+      "letter_spacing": "-0.02em",
+      "import_url": "https://fonts.googleapis.com/css2?family=Chivo:wght@300;400;700;900&family=Inter:wght@300;400;500;600;700&display=swap",
+      "usage": "Use for all page titles, section headers, and metric values."
+    },
+    "body": {
+      "font_family": "Inter, sans-serif",
+      "weight": "400",
+      "usage": "Use for table data, labels, and general text."
+    },
+    "mono": {
+      "font_family": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      "usage": "Use for IDs, SKUs, and precise numerical data."
+    }
+  },
+  "layout_strategy": {
+    "type": "sidebar_navigation",
+    "structure": {
+      "sidebar": {
+        "width": "w-64",
+        "position": "fixed left-0 top-0 h-full",
+        "style": "bg-background/95 backdrop-blur-xl border-r border-border z-50",
+        "content": "Logo top, Navigation links center, User profile bottom."
+      },
+      "main_content": {
+        "margin": "ml-64",
+        "padding": "p-8",
+        "max_width": "max-w-7xl mx-auto"
+      }
+    },
+    "grid_system": {
+      "dashboard_overview": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6",
+      "charts_section": "grid grid-cols-1 lg:grid-cols-7 gap-6",
+      "analytics_detail": "grid grid-cols-1 lg:grid-cols-3 gap-6"
+    }
+  },
+  "components": {
+    "cards": {
+      "style": "bg-card border border-border rounded-xl shadow-sm",
+      "hover": "hover:border-primary/50 transition-colors duration-300",
+      "content_spacing": "p-6"
+    },
+    "buttons": {
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 shadow-[0_0_15px_rgba(255,255,255,0.1)] rounded-md px-4 py-2 font-medium transition-all",
+      "secondary": "bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-md px-4 py-2 font-medium transition-all",
+      "outline": "border border-input bg-transparent hover:bg-accent hover:text-accent-foreground rounded-md px-4 py-2 transition-all",
+      "ghost": "hover:bg-accent hover:text-accent-foreground rounded-md px-4 py-2 transition-all"
+    },
+    "tables": {
+      "style": "w-full caption-bottom text-sm",
+      "header": "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+      "row": "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+      "cell": "p-4 align-middle [&:has([role=checkbox])]:pr-0"
+    },
+    "inputs": {
+      "style": "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-xl bg-background/80 border-b border-white/5",
+    "gradients": "bg-gradient-to-br from-zinc-800/50 to-zinc-900/50",
+    "borders": "border border-white/10",
+    "shadows": "shadow-[0_8px_30px_rgb(0,0,0,0.12)]"
+  },
+  "motion": {
+    "page_transition": {
+      "initial": { "opacity": 0, "y": 20 },
+      "animate": { "opacity": 1, "y": 0 },
+      "exit": { "opacity": 0, "y": -20 },
+      "transition": { "duration": 0.3, "ease": "easeOut" }
+    },
+    "list_stagger": {
+      "container": {
+        "hidden": { "opacity": 0 },
+        "show": {
+          "opacity": 1,
+          "transition": { "staggerChildren": 0.05 }
+        }
+      },
+      "item": {
+        "hidden": { "opacity": 0, "y": 10 },
+        "show": { "opacity": 1, "y": 0 }
+      }
+    }
+  },
+  "images": {
+    "login_background": "https://images.unsplash.com/photo-1762279389042-9439bfb6c155?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "placeholder_product": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&q=80&w=300&h=300",
+    "placeholder_user": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=100&h=100"
+  },
+  "instructions_to_main_agent": [
+    "INSTALL_DEPENDENCIES: npm install framer-motion recharts lucide-react clsx tailwind-merge date-fns",
+    "SETUP_FONTS: Add the Google Fonts import link to the <head> in index.html or import in CSS.",
+    "SETUP_THEME: Ensure the 'dark' class is applied to the html or body tag by default.",
+    "COMPONENT_OVERRIDE: Do not use default Shadcn cards. Use the custom 'Performance Pro' card style defined in components.cards.",
+    "LAYOUT: Implement the Sidebar Navigation as the primary layout wrapper.",
+    "PAGES: Create distinct pages for Dashboard, Listings, Promotions, Sales, Settings.",
+    "DATA_VIZ: Use Recharts for the Sales Analytics. Style the tooltips to be dark and minimal.",
+    "INTERACTION: Add 'framer-motion' layout animations to the Listing Table rows when filtering.",
+    "TESTING: Add data-testid attributes to all interactive elements (buttons, inputs, links)."
+  ],
+  "universal_guidelines": [
+    "Do not use gradients for backgrounds, use solid dark colors with subtle borders.",
+    "Use generous spacing (p-6, p-8) inside cards.",
+    "Ensure all text has sufficient contrast (WCAG AA).",
+    "Never use 'Inter' for headings; use 'Chivo'.",
+    "Micro-interactions on hover are mandatory for all clickable elements."
+  ]
+}
