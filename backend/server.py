@@ -875,120 +875,65 @@ async def get_dashboard_summary():
             "active_promotions": 0,  # Will be fetched separately
             "currency_id": currency_id
         }
-            )
-            results = response.get("results", [])
-            if not results:
-                break
-            active_item_ids.extend(results)
-            offset += limit
-            total_available = response.get("paging", {}).get("total", 0)
-            if len(results) < limit or offset >= total_available:
-                break
-        
-        # Fetch inactive listings count
-        inactive_response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=1,
-            status="inactive"
-        )
-        inactive_count = inactive_response.get("paging", {}).get("total", 0)
-        
-        # Fetch paused listings count
-        paused_response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=1,
-            status="paused"
-        )
-        paused_count = paused_response.get("paging", {}).get("total", 0)
-        
-        # Fetch closed listings count
-        closed_response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=1,
-            status="closed"
-        )
-        closed_count = closed_response.get("paging", {}).get("total", 0)
-        
-        total_active = len(active_item_ids)
-        total_inactive = inactive_count + paused_count + closed_count
-        total_all_listings = total_active + total_inactive
-        
-        total_sales = 0
-        total_revenue = 0.0
-        active_promotions = 0
-        currency_id = "BRL"
-        
-        logger.info(f"Fetching details and prices for {len(active_item_ids)} active listings")
-        
-        # Fetch details and prices in parallel
-        details_tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in active_item_ids]
-        prices_tasks = [mercadolibre_client.get_item_prices(item_id) for item_id in active_item_ids]
-        
-        details_list = await asyncio.gather(*details_tasks, return_exceptions=True)
-        prices_list = await asyncio.gather(*prices_tasks, return_exceptions=True)
-        
-        for details, prices_data in zip(details_list, prices_list):
-            if isinstance(details, Exception):
-                continue
-            
-            try:
-                sold_qty = details.get("sold_quantity", 0)
-                price = details.get("price", 0)
-                
-                total_sales += sold_qty
-                total_revenue += sold_qty * price
-                currency_id = details.get("currency_id", "BRL")
-                
-                # Check for promotions using prices endpoint
-                has_promotion = False
-                
-                if not isinstance(prices_data, Exception):
-                    prices = prices_data.get("prices", [])
-                    for price_info in prices:
-                        if price_info.get("type") == "promotion":
-                            promo_price = price_info.get("amount")
-                            regular_price = price_info.get("regular_amount")
-                            if promo_price and regular_price and regular_price > promo_price:
-                                has_promotion = True
-                                break
-                
-                # Fallback check
-                if not has_promotion:
-                    original_price = details.get("original_price")
-                    base_price = details.get("base_price", price)
-                    deal_ids = details.get("deal_ids", [])
-                    
-                    has_promotion = (
-                        (original_price and original_price > price) or 
-                        (base_price > price and base_price != price) or
-                        len(deal_ids) > 0
-                    )
-                
-                if has_promotion:
-                    active_promotions += 1
-            except Exception as e:
-                continue
-        
-        logger.info(f"Summary: {total_active} active, {total_inactive} inactive, {active_promotions} promotions")
-        
-        return {
-            "total_listings": total_active,
-            "total_inactive": total_inactive,
-            "total_all_listings": total_all_listings,
-            "total_sales": total_sales,
-            "total_revenue": total_revenue,
-            "active_promotions": active_promotions,
-            "currency_id": currency_id
-        }
     except Exception as e:
         logger.error(f"Error fetching dashboard summary: {str(e)}")
         raise HTTPException(
             status_code=500,
             detail=f"Failed to fetch dashboard summary: {str(e)}"
         )
+
+@api_router.get("/promotions/count")
+async def get_promotions_count():
+    """Lightweight endpoint to get promotions count using /prices endpoint"""
+    try:
+        logger.info("Fetching promotions count")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        # Get all active item IDs
+        all_item_ids = []
+        offset = 0
+        limit = 50
+        
+        while True:
+            response = await mercadolibre_client.get_user_listings(
+                user_id=user_id,
+                offset=offset,
+                limit=limit
+            )
+            results = response.get("results", [])
+            if not results:
+                break
+            all_item_ids.extend(results)
+            offset += limit
+            total_available = response.get("paging", {}).get("total", 0)
+            if len(results) < limit or offset >= total_available:
+                break
+        
+        # Fetch prices in parallel
+        prices_tasks = [mercadolibre_client.get_item_prices(item_id) for item_id in all_item_ids]
+        prices_list = await asyncio.gather(*prices_tasks, return_exceptions=True)
+        
+        promotion_count = 0
+        for prices_data in prices_list:
+            if isinstance(prices_data, Exception):
+                continue
+            try:
+                prices = prices_data.get("prices", [])
+                for price_info in prices:
+                    if price_info.get("type") == "promotion":
+                        promo_price = price_info.get("amount")
+                        regular_price = price_info.get("regular_amount")
+                        if promo_price and regular_price and regular_price > promo_price:
+                            promotion_count += 1
+                            break
+            except:
+                continue
+        
+        return {"count": promotion_count}
+    except Exception as e:
+        logger.error(f"Error fetching promotions count: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 app.include_router(api_router)
 
