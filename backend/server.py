@@ -1043,7 +1043,12 @@ async def get_promotions_count():
             except:
                 continue
         
-        return {"count": promotion_count}
+        result = {"count": promotion_count}
+        
+        # Salva no cache
+        await cache.set(cache_key, result, CacheConfig.PROMOTIONS_COUNT)
+        
+        return result
     except Exception as e:
         logger.error(f"Error fetching promotions count: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
