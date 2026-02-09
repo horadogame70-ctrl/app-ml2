@@ -555,6 +555,10 @@ async def get_promotions():
                     has_promotion = True
                     discount_percentage = 0
                     promo_type = "MercadoLibre Deal"
+                elif "standard_price_by_quantity" in tags:
+                    has_promotion = True
+                    discount_percentage = 0
+                    promo_type = "Bulk Discount"
                 elif "deal" in tags or "promotion" in tags or "discount" in tags:
                     has_promotion = True
                     discount_percentage = 0
