@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { Package, DollarSign, TrendingUp, Tag, RefreshCw } from 'lucide-react';
+import { Package, DollarSign, TrendingUp, Tag, RefreshCw, AlertTriangle, CheckCircle, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 
@@ -13,12 +13,15 @@ const Dashboard = () => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [insights, setInsights] = useState([]);
 
   useEffect(() => {
     fetchDashboardData();
+    fetchInsights();
     
     const interval = setInterval(() => {
       fetchDashboardData(true);
+      fetchInsights(true);
     }, 300000);
     
     return () => clearInterval(interval);
@@ -42,9 +45,20 @@ const Dashboard = () => {
     }
   };
 
+  const fetchInsights = async (silent = false) => {
+    try {
+      const response = await axios.get(`${API}/insights/dashboard`);
+      setInsights(response.data.insights || []);
+    } catch (error) {
+      console.error('Error fetching insights:', error);
+      if (!silent) toast.error('Failed to load insights');
+    }
+  };
+
   const handleRefresh = async () => {
     setRefreshing(true);
     await fetchDashboardData();
+    await fetchInsights();
     setRefreshing(false);
     toast.success('Dashboard refreshed!');
   };
@@ -160,6 +174,51 @@ const Dashboard = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
+        className="bg-card border border-border rounded-xl p-6 shadow-sm mb-8"
+      >
+        <h2 className="text-xl font-bold text-foreground mb-4">Business Insights & Recommendations</h2>
+        {insights.length === 0 ? (
+          <p className="text-muted-foreground">Loading insights...</p>
+        ) : (
+          <div className="space-y-3">
+            {insights.map((insight, index) => {
+              const Icon = insight.type === 'warning' ? AlertTriangle : insight.type === 'success' ? CheckCircle : Info;
+              const colorClasses = {
+                warning: 'border-yellow-500/20 bg-yellow-500/5',
+                success: 'border-green-500/20 bg-green-500/5',
+                info: 'border-blue-500/20 bg-blue-500/5'
+              };
+              const iconColors = {
+                warning: 'text-yellow-500',
+                success: 'text-green-500',
+                info: 'text-blue-500'
+              };
+              
+              return (
+                <div
+                  key={index}
+                  className={`p-4 rounded-lg border ${colorClasses[insight.type]} transition-all hover:scale-[1.01]`}
+                  data-testid={`insight-${index}`}
+                >
+                  <div className="flex items-start space-x-3">
+                    <Icon className={`w-5 h-5 mt-0.5 flex-shrink-0 ${iconColors[insight.type]}`} />
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-foreground mb-1">{insight.title}</h3>
+                      <p className="text-sm text-muted-foreground mb-2">{insight.message}</p>
+                      <p className="text-xs font-medium text-foreground">→ {insight.action}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </motion.div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5 }}
         className="bg-card border border-border rounded-xl p-6 shadow-sm"
       >
         <h2 className="text-xl font-bold text-foreground mb-4">Quick Actions</h2>
