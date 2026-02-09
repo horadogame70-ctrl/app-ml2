@@ -139,5 +139,14 @@ class MercadoLibreClient:
             params["q"] = query
         
         return await self._make_request("GET", endpoint, params=params)
+    
+    async def get_item_prices(self, item_id: str) -> Dict[str, Any]:
+        """Get item prices including promotions from /items/{item_id}/prices endpoint"""
+        try:
+            endpoint = f"/items/{item_id}/prices"
+            return await self._make_request("GET", endpoint)
+        except Exception as e:
+            logger.warning(f"Could not fetch prices for {item_id}: {str(e)}")
+            return {"prices": []}
 
 mercadolibre_client = MercadoLibreClient()
