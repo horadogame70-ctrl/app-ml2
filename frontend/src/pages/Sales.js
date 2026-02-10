@@ -76,10 +76,13 @@ const Sales = () => {
     if (value === null || value === undefined) return 'R$ 0,00';
     const safeCurrency = currency || 'BRL';
     try {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: currency
-    }).format(value);
+      return new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: safeCurrency
+      }).format(value);
+    } catch (e) {
+      return `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
+    }
   };
 
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
