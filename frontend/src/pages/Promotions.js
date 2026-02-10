@@ -30,10 +30,16 @@ const Promotions = () => {
   };
 
   const formatCurrency = (value, currency = 'BRL') => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: currency
-    }).format(value);
+    if (value === null || value === undefined) return 'R$ 0,00';
+    const safeCurrency = currency || 'BRL';
+    try {
+      return new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: safeCurrency
+      }).format(value);
+    } catch (e) {
+      return `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
+    }
   };
 
   const calculateDiscount = (price, originalPrice) => {
