@@ -112,12 +112,17 @@ const Dashboard = () => {
       >
         <h2 className="text-xl font-bold text-foreground mb-4">Insights e Recomendações</h2>
         {insightsLoading ? (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 py-4">
             <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary"></div>
-            <p className="text-muted-foreground">Carregando insights...</p>
+            <p className="text-muted-foreground">Carregando insights... (pode levar alguns segundos)</p>
           </div>
         ) : insights.length === 0 ? (
-          <p className="text-muted-foreground">Nenhum insight disponível no momento.</p>
+          <div className="py-4">
+            <p className="text-muted-foreground mb-2">Não foi possível carregar os insights.</p>
+            <Button variant="outline" size="sm" onClick={() => fetchInsights()}>
+              Tentar novamente
+            </Button>
+          </div>
         ) : (
           <div className="space-y-3">
             {insights.map((insight, index) => {
