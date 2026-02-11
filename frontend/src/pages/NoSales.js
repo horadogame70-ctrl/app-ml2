@@ -49,7 +49,7 @@ const NoSales = () => {
     setRefreshing(true);
     await fetchNoSalesListings();
     setRefreshing(false);
-    toast.success('Data refreshed!');
+    toast.success('Dados atualizados!');
   };
 
   const exportToCSV = () => {
