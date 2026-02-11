@@ -737,8 +737,8 @@ async def get_dashboard_insights():
             }
         }
         
-        # Cache por 3 minutos
-        await cache.set(cache_key, result, 180)
+        # Cache por 10 minutos para insights
+        await cache.set(cache_key, result, 600)
         
         return result
     except Exception as e:
