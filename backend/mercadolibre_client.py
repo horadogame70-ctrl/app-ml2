@@ -112,12 +112,37 @@ class MercadoLibreClient:
             return {"results": [], "paging": {"total": 0}}
     
     async def get_item_visits(self, item_id: str) -> Dict[str, Any]:
+        """Get item visits - returns total visits"""
         try:
             endpoint = f"/items/{item_id}/visits"
             return await self._make_request("GET", endpoint)
         except Exception as e:
             logger.warning(f"Could not fetch visits for {item_id}: {str(e)}")
             return {"total": 0}
+    
+    async def get_item_visits_time_window(self, item_id: str, last_days: int = 1) -> Dict[str, Any]:
+        """Get item visits for a specific time window using time_window endpoint"""
+        try:
+            from datetime import datetime, timedelta, timezone
+            
+            # Calcular datas
+            end_date = datetime.now(timezone.utc)
+            start_date = end_date - timedelta(days=last_days)
+            
+            date_from = start_date.strftime("%Y-%m-%d")
+            date_to = end_date.strftime("%Y-%m-%d")
+            
+            endpoint = f"/items/{item_id}/visits/time_window"
+            params = {
+                "last": last_days,
+                "unit": "day"
+            }
+            result = await self._make_request("GET", endpoint, params=params)
+            return result
+        except Exception as e:
+            logger.warning(f"Could not fetch time window visits for {item_id}: {str(e)}")
+            # Fallback para visitas totais
+            return await self.get_item_visits(item_id)
     
     async def search_listings(
         self,
