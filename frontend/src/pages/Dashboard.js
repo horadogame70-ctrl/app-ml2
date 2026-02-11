@@ -83,7 +83,6 @@ const Dashboard = () => {
 
   return (
     <div data-testid="dashboard-page">
-      {/* Header de Boas Vindas */}
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h1 className="text-4xl font-bold text-foreground mb-2">Olá, {user?.nickname || 'Usuário'}!</h1>
