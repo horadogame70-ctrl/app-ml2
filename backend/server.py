@@ -356,23 +356,36 @@ async def get_no_sales_listings(
 @api_router.get("/market-analysis/{item_id}")
 async def get_market_analysis(item_id: str):
     try:
-        logger.info(f"Analyzing market for item {item_id}")
+        # Normalizar o item_id (aceitar com ou sem MLB)
+        clean_item_id = item_id.strip().upper()
+        if not clean_item_id.startswith("MLB"):
+            clean_item_id = f"MLB{clean_item_id}"
         
-        item_details = await mercadolibre_client.get_listing_details(item_id)
+        logger.info(f"Analyzing market for item {clean_item_id}")
+        
+        item_details = await mercadolibre_client.get_listing_details(clean_item_id)
+        
+        if not item_details or "error" in item_details:
+            raise HTTPException(status_code=404, detail=f"Item {clean_item_id} not found")
+        
         category_id = item_details.get("category_id")
-        user_price = item_details.get("price")
+        user_price = item_details.get("price", 0)
+        title = item_details.get("title", "")
+        
+        # Buscar por categoria para melhores resultados
+        search_query = " ".join(title.split()[:5]) if title else ""
         
         search_response = await mercadolibre_client.search_listings(
             seller_id="",
-            query=item_details.get("title", "").split()[:3],
+            query=search_query,
             offset=0,
             limit=20,
             sort="price_asc"
         )
         
         competitors = []
-        for result in search_response.get("results", [])[:10]:
-            if result.get("id") != item_id:
+        for result in search_response.get("results", [])[:15]:
+            if result.get("id") != clean_item_id:
                 competitors.append({
                     "id": result.get("id"),
                     "title": result.get("title"),
