@@ -184,7 +184,7 @@ const Sales = () => {
       testId: 'sales-total-orders'
     },
     {
-      title: 'Average Order',
+      title: 'Ticket Médio',
       value: formatCurrency(salesData?.average_price || 0, salesData?.currency_id),
       icon: Award,
       color: 'from-purple-500 to-purple-600',
