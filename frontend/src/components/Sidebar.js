@@ -8,14 +8,14 @@ const Sidebar = () => {
 
   const navItems = [
     { path: '/', label: 'Dashboard', icon: Home },
-    { path: '/listings', label: 'All Listings', icon: Package },
-    { path: '/regular-listings', label: 'Regular Listings', icon: PackageOpen },
-    { path: '/promotions', label: 'Promotions', icon: Tags },
-    { path: '/no-sales', label: 'No Sales', icon: TrendingDown },
-    { path: '/sales', label: 'Sales Analytics', icon: TrendingUp },
-    { path: '/daily-analytics', label: 'Daily Analytics', icon: Clock },
-    { path: '/market-analysis', label: 'Market Analysis', icon: BarChart3 },
-    { path: '/settings', label: 'Settings', icon: Settings },
+    { path: '/listings', label: 'Todos os Anúncios', icon: Package },
+    { path: '/regular-listings', label: 'Anúncios Sem Promoção', icon: PackageOpen },
+    { path: '/promotions', label: 'Promoções', icon: Tags },
+    { path: '/no-sales', label: 'Sem Vendas', icon: TrendingDown },
+    { path: '/sales', label: 'Análise de Vendas', icon: TrendingUp },
+    { path: '/daily-analytics', label: 'Analytics Diário', icon: Clock },
+    { path: '/market-analysis', label: 'Análise de Anúncio', icon: BarChart3 },
+    { path: '/settings', label: 'Configurações', icon: Settings },
   ];
 
   return (
@@ -28,7 +28,7 @@ const Sidebar = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-foreground">MercadoLibre</h1>
-              <p className="text-xs text-muted-foreground">Brazil Dashboard</p>
+              <p className="text-xs text-muted-foreground">Painel Brasil</p>
             </div>
           </div>
         </div>
@@ -63,10 +63,10 @@ const Sidebar = () => {
 
         <div className="p-4 border-t border-border">
           <div className="px-4 py-3 bg-card rounded-lg border border-border">
-            <p className="text-xs text-muted-foreground">API Status</p>
+            <p className="text-xs text-muted-foreground">Status da API</p>
             <div className="flex items-center space-x-2 mt-1">
               <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-              <span className="text-sm font-medium text-foreground">Connected</span>
+              <span className="text-sm font-medium text-foreground">Conectado</span>
             </div>
           </div>
         </div>
