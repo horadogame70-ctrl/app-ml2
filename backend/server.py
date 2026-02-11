@@ -1103,8 +1103,8 @@ async def get_daily_analytics():
             if len(results) < 50 or listing_offset >= total_available:
                 break
         
-        # Buscar visitas de todas as listagens em paralelo
-        visits_tasks = [mercadolibre_client.get_item_visits(item_id) for item_id in all_item_ids[:50]]
+        # Buscar visitas de todas as listagens em paralelo (últimas 24h)
+        visits_tasks = [mercadolibre_client.get_item_visits_time_window(item_id, last_days=1) for item_id in all_item_ids[:100]]
         visits_results = await asyncio.gather(*visits_tasks, return_exceptions=True)
         
         total_visits = 0
@@ -1113,7 +1113,16 @@ async def get_daily_analytics():
         for visits_data in visits_results:
             if isinstance(visits_data, Exception):
                 continue
-            total_visits += visits_data.get("total", 0)
+            # time_window retorna formato diferente
+            if isinstance(visits_data, dict):
+                # Tentar diferentes formatos de resposta
+                if "total_visits" in visits_data:
+                    total_visits += visits_data.get("total_visits", 0)
+                elif "results" in visits_data:
+                    for r in visits_data.get("results", []):
+                        total_visits += r.get("total", 0)
+                else:
+                    total_visits += visits_data.get("total", 0)
         
         # Filtrar pedidos de hoje
         today_orders = []
