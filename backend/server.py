@@ -729,65 +729,128 @@ async def get_promotions():
         )
 
 @api_router.get("/sales")
-async def get_sales_metrics():
+async def get_sales_metrics(
+    date_from: Optional[str] = Query(None, description="Start date (YYYY-MM-DD)"),
+    date_to: Optional[str] = Query(None, description="End date (YYYY-MM-DD)")
+):
     try:
-        # Tenta obter do cache primeiro
-        cache_key = "sales_metrics"
+        from datetime import datetime, timedelta
+        
+        # Criar cache key baseado nos filtros
+        cache_key = f"sales_metrics_{date_from}_{date_to}"
         cached = await cache.get(cache_key)
         if cached:
             logger.info("Sales metrics from cache")
             return cached
         
-        logger.info("Calculating sales metrics")
+        logger.info(f"Calculating sales metrics from {date_from} to {date_to}")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
-        response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=30
-        )
+        # Buscar pedidos para métricas reais
+        all_orders = []
+        offset = 0
+        limit = 50
         
-        results = response.get("results", [])[:20]
+        while offset < 2000:
+            orders_response = await mercadolibre_client.get_orders(
+                seller_id=user_id,
+                offset=offset,
+                limit=limit
+            )
+            orders = orders_response.get("results", [])
+            if not orders:
+                break
+            all_orders.extend(orders)
+            offset += limit
+            
+            total_available = orders_response.get("paging", {}).get("total", 0)
+            if len(orders) < limit or offset >= total_available:
+                break
         
+        # Filtrar por data
+        filtered_orders = []
+        for order in all_orders:
+            if order.get("status") not in ["paid", "approved", "delivered"]:
+                continue
+            
+            order_date = order.get("date_created", "")[:10]  # YYYY-MM-DD
+            
+            if date_from and order_date < date_from:
+                continue
+            if date_to and order_date > date_to:
+                continue
+            
+            filtered_orders.append(order)
+        
+        # Calcular métricas
         total_sales = 0
         total_revenue = 0.0
         currency_id = "BRL"
-        items_data = []
+        items_sold = {}
+        daily_sales = {}
         
-        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
-        details_list = await asyncio.gather(*tasks, return_exceptions=True)
-        
-        for details in details_list:
-            if isinstance(details, Exception):
-                continue
+        for order in filtered_orders:
+            order_date = order.get("date_created", "")[:10]
+            order_total = order.get("total_amount", 0) or 0
             
-            try:
-                sold_qty = details.get("sold_quantity", 0)
-                price = details.get("price", 0)
+            total_revenue += order_total
+            currency_id = order.get("currency_id", "BRL")
+            
+            # Contar vendas diárias
+            if order_date not in daily_sales:
+                daily_sales[order_date] = {"count": 0, "revenue": 0}
+            daily_sales[order_date]["count"] += 1
+            daily_sales[order_date]["revenue"] += order_total
+            
+            # Contar itens vendidos
+            for item in order.get("order_items", []):
+                item_id = item.get("item", {}).get("id")
+                qty = item.get("quantity", 1)
+                title = item.get("item", {}).get("title", "")
+                unit_price = item.get("unit_price", 0)
                 
-                total_sales += sold_qty
-                total_revenue += sold_qty * price
-                currency_id = details.get("currency_id", "BRL")
+                total_sales += qty
                 
-                if sold_qty > 0:
-                    items_data.append({
-                        "id": details.get("id"),
-                        "title": details.get("title"),
-                        "sold_quantity": sold_qty,
-                        "price": price,
-                        "revenue": sold_qty * price,
-                        "thumbnail": details.get("thumbnail")
-                    })
-            except Exception as e:
-                continue
+                if item_id not in items_sold:
+                    items_sold[item_id] = {
+                        "id": item_id,
+                        "title": title,
+                        "sold_quantity": 0,
+                        "revenue": 0,
+                        "price": unit_price
+                    }
+                items_sold[item_id]["sold_quantity"] += qty
+                items_sold[item_id]["revenue"] += qty * unit_price
         
-        items_data.sort(key=lambda x: x["sold_quantity"], reverse=True)
-        top_selling = items_data[:10]
+        # Top selling items
+        top_selling = sorted(items_sold.values(), key=lambda x: x["sold_quantity"], reverse=True)[:10]
+        
+        # Dados diários para gráfico
+        daily_data = [
+            {"date": date, "sales": data["count"], "revenue": data["revenue"]}
+            for date, data in sorted(daily_sales.items())
+        ]
         
         avg_price = total_revenue / total_sales if total_sales > 0 else 0
         
         result = {
+            "total_sales": total_sales,
+            "total_revenue": total_revenue,
+            "total_orders": len(filtered_orders),
+            "average_price": avg_price,
+            "currency_id": currency_id,
+            "top_selling_items": top_selling,
+            "daily_data": daily_data[-30:],  # Últimos 30 dias
+            "total_items": len(items_sold),
+            "date_from": date_from,
+            "date_to": date_to
+        }
+        
+        # Salva no cache
+        await cache.set(cache_key, result, CacheConfig.SALES_ANALYTICS)
+        
+        return result
             "total_sales": total_sales,
             "total_revenue": total_revenue,
             "average_price": avg_price,
