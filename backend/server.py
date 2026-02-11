@@ -1057,23 +1057,17 @@ async def get_sales_metrics(
 
 @api_router.get("/daily-analytics")
 async def get_daily_analytics():
-    """Retorna análises do dia atual com visitas reais"""
+    """Retorna análises do dia atual - dados em tempo real sem cache"""
     try:
         from datetime import datetime, timezone
         
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        cache_key = f"daily_analytics_{today}"
         
-        cached = await cache.get(cache_key)
-        if cached:
-            logger.info("Daily analytics from cache")
-            return cached
-        
-        logger.info(f"Fetching daily analytics for {today}")
+        logger.info(f"Fetching daily analytics for {today} (no cache)")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
-        # Buscar pedidos de hoje
+        # Buscar pedidos recentes (últimos 3 dias para garantir pegar pedidos de hoje)
         all_orders = []
         offset = 0
         limit = 50
@@ -1093,41 +1087,114 @@ async def get_daily_analytics():
             if len(orders) < limit:
                 break
         
-        # Buscar todos os IDs das listagens para calcular visitas
-        all_item_ids = []
-        listing_offset = 0
-        while True:
-            response = await mercadolibre_client.get_user_listings(
-                user_id=user_id,
-                offset=listing_offset,
-                limit=50
-            )
-            results = response.get("results", [])
-            if not results:
-                break
-            all_item_ids.extend(results)
-            listing_offset += 50
-            total_available = response.get("paging", {}).get("total", 0)
-            if len(results) < 50 or listing_offset >= total_available:
-                break
+        # Filtrar pedidos de hoje
+        today_orders = []
+        today_revenue = 0.0
+        today_sales = 0
+        currency_id = "BRL"
+        hourly_sales = {}
+        products_sold_today = {}
         
-        # Buscar visitas de todas as listagens em paralelo (últimas 24h)
-        visits_tasks = [mercadolibre_client.get_item_visits_time_window(item_id, last_days=1) for item_id in all_item_ids[:100]]
-        visits_results = await asyncio.gather(*visits_tasks, return_exceptions=True)
-        
-        total_visits = 0
-        hourly_visits = {}
-        
-        for visits_data in visits_results:
-            if isinstance(visits_data, Exception):
+        for order in all_orders:
+            order_date = order.get("date_created", "")[:10]
+            
+            if order_date != today:
                 continue
-            # time_window retorna formato diferente
-            if isinstance(visits_data, dict):
-                # Tentar diferentes formatos de resposta
-                if "total_visits" in visits_data:
-                    total_visits += visits_data.get("total_visits", 0)
-                elif "results" in visits_data:
-                    for r in visits_data.get("results", []):
+            
+            if order.get("status") not in ["paid", "approved", "delivered"]:
+                continue
+            
+            today_orders.append(order)
+            order_total = order.get("total_amount", 0) or 0
+            today_revenue += order_total
+            currency_id = order.get("currency_id", "BRL")
+            
+            # Hora do pedido (converter para horário local BR)
+            order_datetime = order.get("date_created", "")
+            # Extrair hora UTC e ajustar para BRT (-3)
+            if len(order_datetime) >= 13:
+                utc_hour = int(order_datetime[11:13])
+                br_hour = (utc_hour - 3) % 24  # Ajuste para BRT
+                hour_str = f"{br_hour:02d}"
+            else:
+                hour_str = "00"
+            
+            if hour_str not in hourly_sales:
+                hourly_sales[hour_str] = {"orders": 0, "revenue": 0, "sales": 0}
+            hourly_sales[hour_str]["orders"] += 1
+            hourly_sales[hour_str]["revenue"] += order_total
+            
+            # Produtos vendidos
+            for item in order.get("order_items", []):
+                item_id = item.get("item", {}).get("id")
+                qty = item.get("quantity", 1)
+                title = item.get("item", {}).get("title", "")
+                unit_price = item.get("unit_price", 0)
+                
+                today_sales += qty
+                hourly_sales[hour_str]["sales"] += qty
+                
+                if item_id not in products_sold_today:
+                    products_sold_today[item_id] = {
+                        "id": item_id,
+                        "title": title,
+                        "quantity": 0,
+                        "revenue": 0,
+                        "price": unit_price
+                    }
+                products_sold_today[item_id]["quantity"] += qty
+                products_sold_today[item_id]["revenue"] += qty * unit_price
+        
+        # Gerar dados horários completos (todas as horas do dia até agora)
+        from datetime import datetime as dt
+        current_hour = dt.now().hour  # Hora atual local do servidor
+        
+        hourly_data = []
+        for h in range(24):
+            hour_str = f"{h:02d}"
+            hour_data = hourly_sales.get(hour_str, {"orders": 0, "revenue": 0, "sales": 0})
+            
+            hourly_data.append({
+                "hour": f"{hour_str}:00",
+                "orders": hour_data["orders"],
+                "sales": hour_data.get("sales", hour_data["orders"]),
+                "revenue": hour_data["revenue"]
+            })
+        
+        # Top produtos do dia
+        top_products = sorted(
+            products_sold_today.values(),
+            key=lambda x: x["quantity"],
+            reverse=True
+        )[:5]
+        
+        avg_order_value = today_revenue / len(today_orders) if today_orders else 0
+        
+        # Buscar total de anúncios ativos
+        listings_response = await mercadolibre_client.get_user_listings(user_id=user_id, offset=0, limit=1)
+        total_listings = listings_response.get("paging", {}).get("total", 0)
+        
+        result = {
+            "date": today,
+            "total_orders": len(today_orders),
+            "total_sales": today_sales,
+            "total_revenue": today_revenue,
+            "average_order_value": avg_order_value,
+            "currency_id": currency_id,
+            "hourly_data": hourly_data,
+            "top_products": top_products,
+            "unique_products_sold": len(products_sold_today),
+            "total_listings": total_listings,
+            "data_source": "real_time"
+        }
+        
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching daily analytics: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch daily analytics: {str(e)}"
+        )
                         total_visits += r.get("total", 0)
                 else:
                     total_visits += visits_data.get("total", 0)
