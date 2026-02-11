@@ -1177,35 +1177,39 @@ async def get_dashboard_summary():
         total_inactive = inactive_count + paused_count + closed_count
         total_all_listings = active_count + total_inactive
         
-        # Fetch sample of items for sales count
-        sample_response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=50,
-            status="active"
-        )
-        sample_ids = sample_response.get("results", [])
-        
+        # Buscar vendas totais dos pedidos (mais preciso)
         total_sales = 0
         total_revenue = 0.0
         currency_id = "BRL"
         
-        if sample_ids:
-            tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in sample_ids]
-            details_list = await asyncio.gather(*tasks, return_exceptions=True)
+        # Buscar pedidos para contar vendas reais
+        orders_offset = 0
+        while orders_offset < 2000:
+            orders_response = await mercadolibre_client.get_orders(
+                seller_id=user_id,
+                offset=orders_offset,
+                limit=50
+            )
+            orders = orders_response.get("results", [])
+            if not orders:
+                break
             
-            for details in details_list:
-                if isinstance(details, Exception):
-                    continue
-                try:
-                    total_sales += details.get("sold_quantity", 0)
-                    total_revenue += details.get("sold_quantity", 0) * details.get("price", 0)
-                    currency_id = details.get("currency_id", "BRL")
-                except:
-                    continue
+            for order in orders:
+                if order.get("status") in ["paid", "approved", "delivered"]:
+                    total_revenue += order.get("total_amount", 0) or 0
+                    currency_id = order.get("currency_id", "BRL")
+                    
+                    # Contar itens vendidos
+                    for item in order.get("order_items", []):
+                        total_sales += item.get("quantity", 1)
+            
+            orders_offset += 50
+            total_available = orders_response.get("paging", {}).get("total", 0)
+            if len(orders) < 50 or orders_offset >= total_available:
+                break
         
         # Note: Promotions count will be fetched from /api/promotions/count endpoint
-        logger.info(f"Summary: {active_count} active, {total_inactive} inactive")
+        logger.info(f"Summary: {active_count} active, {total_inactive} inactive, {total_sales} sales")
         
         result = {
             "total_listings": active_count,
