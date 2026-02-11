@@ -31,7 +31,7 @@ const RegularListings = () => {
       setTotal(response.data.total || 0);
     } catch (error) {
       console.error('Error fetching regular listings:', error);
-      toast.error('Failed to load regular listings');
+      toast.error('Erro ao carregar anúncios sem promoção');
     } finally {
       setLoading(false);
     }
@@ -41,11 +41,11 @@ const RegularListings = () => {
     setRefreshing(true);
     await fetchRegularListings();
     setRefreshing(false);
-    toast.success('Listings refreshed!');
+    toast.success('Anúncios atualizados!');
   };
 
   const exportToCSV = () => {
-    const headers = ['ID', 'Title', 'Price', 'Currency', 'Available', 'Sold', 'Status', 'Created'];
+    const headers = ['ID', 'Título', 'Preço', 'Moeda', 'Disponível', 'Vendidos', 'Status', 'Criado'];
     const csvContent = [
       headers.join(','),
       ...listings.map(item => [
@@ -64,9 +64,9 @@ const RegularListings = () => {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `regular_listings_${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `anuncios_sem_promocao_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
-    toast.success('CSV exported successfully!');
+    toast.success('CSV exportado com sucesso!');
   };
 
   const formatCurrency = (value, currency = 'BRL') => {
@@ -119,8 +119,8 @@ const RegularListings = () => {
     <div data-testid="regular-listings-page">
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-4xl font-bold text-foreground mb-2">Regular Listings</h1>
-          <p className="text-muted-foreground">Anuncios sin promociones activas</p>
+          <h1 className="text-4xl font-bold text-foreground mb-2">Anúncios Sem Promoção</h1>
+          <p className="text-muted-foreground">Anúncios que não têm promoções ativas</p>
         </div>
         <div className="flex space-x-2">
           <Button 
@@ -130,7 +130,7 @@ const RegularListings = () => {
             data-testid="export-regular-button"
           >
             <Download className="w-4 h-4 mr-2" />
-            Export
+            Exportar
           </Button>
           <Button 
             onClick={handleRefresh} 
@@ -139,7 +139,7 @@ const RegularListings = () => {
             data-testid="refresh-regular-button"
           >
             <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
+            Atualizar
           </Button>
         </div>
       </div>
@@ -147,7 +147,7 @@ const RegularListings = () => {
       <div className="bg-card border border-border rounded-xl p-6 mb-6">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-muted-foreground mb-1">Total Regular Listings</p>
+            <p className="text-sm text-muted-foreground mb-1">Total de Anúncios Sem Promoção</p>
             <p className="text-3xl font-bold text-foreground">{total}</p>
           </div>
           <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
@@ -156,8 +156,8 @@ const RegularListings = () => {
         </div>
         {totalPages > 1 && (
           <div className="mt-4 text-sm text-muted-foreground">
-            Showing <span className="font-semibold text-foreground">{((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, total)}</span> of{' '}
-            <span className="font-semibold text-foreground">{total}</span> listings (Page {currentPage} of {totalPages})
+            Mostrando <span className="font-semibold text-foreground">{((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, total)}</span> de{' '}
+            <span className="font-semibold text-foreground">{total}</span> anúncios (Página {currentPage} de {totalPages})
           </div>
         )}
       </div>
@@ -169,8 +169,8 @@ const RegularListings = () => {
       ) : listings.length === 0 ? (
         <div className="text-center py-16 bg-card border border-border rounded-xl" data-testid="no-listings-message">
           <Package className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-xl font-semibold text-foreground mb-2">No Regular Listings Found</h3>
-          <p className="text-muted-foreground mb-4">All your listings have promotions active</p>
+          <h3 className="text-xl font-semibold text-foreground mb-2">Nenhum Anúncio Sem Promoção</h3>
+          <p className="text-muted-foreground mb-4">Todos os seus anúncios têm promoções ativas</p>
         </div>
       ) : (
         <>
@@ -216,13 +216,13 @@ const RegularListings = () => {
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-4">
                       <div>
-                        <p className="text-xs text-muted-foreground mb-1">Price</p>
+                        <p className="text-xs text-muted-foreground mb-1">Preço</p>
                         <p className="text-sm font-semibold text-foreground">
                           {formatCurrency(listing.price, listing.currency_id)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground mb-1">Available</p>
+                        <p className="text-xs text-muted-foreground mb-1">Disponível</p>
                         <div className="flex items-center space-x-1">
                           <p className={`text-sm font-semibold ${listing.available_quantity <= 5 && listing.available_quantity > 0 ? 'text-yellow-500' : listing.available_quantity === 0 ? 'text-red-500' : 'text-foreground'}`}>
                             {listing.available_quantity}
@@ -233,7 +233,7 @@ const RegularListings = () => {
                         </div>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground mb-1">Sold</p>
+                        <p className="text-xs text-muted-foreground mb-1">Vendidos</p>
                         <p className="text-sm font-semibold text-green-500">{listing.sold_quantity}</p>
                       </div>
                       <div>
@@ -245,20 +245,20 @@ const RegularListings = () => {
                               : 'bg-yellow-500/10 text-yellow-500'
                           }`}
                         >
-                          {listing.status}
+                          {listing.status === 'active' ? 'Ativo' : listing.status}
                         </span>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground mb-1 flex items-center">
                           <Calendar className="w-3 h-3 mr-1" />
-                          Created
+                          Criado
                         </p>
                         <p className="text-sm font-semibold text-foreground">{formatDate(listing.date_created)}</p>
                       </div>
                     </div>
                     <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                       <p className="text-xs text-blue-600 dark:text-blue-400">
-                        <strong>💡 Tip:</strong> Consider adding promotions to these listings to boost visibility and sales
+                        <strong>💡 Dica:</strong> Considere adicionar promoções a estes anúncios para aumentar a visibilidade e vendas
                       </p>
                     </div>
                   </div>
@@ -271,7 +271,7 @@ const RegularListings = () => {
             <div className="bg-card border border-border rounded-xl p-6 mt-6">
               <div className="flex items-center justify-between">
                 <div className="text-sm text-muted-foreground">
-                  Page {currentPage} of {totalPages}
+                  Página {currentPage} de {totalPages}
                 </div>
                 <div className="flex items-center space-x-2">
                   <Button
@@ -281,7 +281,7 @@ const RegularListings = () => {
                     disabled={currentPage === 1}
                     data-testid="first-page-button"
                   >
-                    First
+                    Primeira
                   </Button>
                   <Button
                     variant="outline"
@@ -333,11 +333,11 @@ const RegularListings = () => {
                     disabled={currentPage === totalPages}
                     data-testid="last-page-button"
                   >
-                    Last
+                    Última
                   </Button>
                 </div>
                 <div className="text-sm text-muted-foreground">
-                  Total: {total} listings
+                  Total: {total} anúncios
                 </div>
               </div>
             </div>
