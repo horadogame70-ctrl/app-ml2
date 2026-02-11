@@ -88,7 +88,7 @@ const Sales = () => {
       setSalesData(response.data);
     } catch (error) {
       console.error('Error fetching sales data:', error);
-      toast.error('Failed to load sales data');
+      toast.error('Erro ao carregar dados de vendas');
     } finally {
       setLoading(false);
     }
