@@ -283,7 +283,7 @@ const Listings = () => {
                       </div>
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground mb-1">Sold</p>
+                      <p className="text-xs text-muted-foreground mb-1">Vendidos</p>
                       <p className="text-sm font-semibold text-green-500">{listing.sold_quantity}</p>
                     </div>
                     <div>
