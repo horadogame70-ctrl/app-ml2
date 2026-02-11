@@ -255,13 +255,13 @@ const NoSales = () => {
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-4">
                       <div>
-                        <p className="text-xs text-muted-foreground mb-1">Price</p>
+                        <p className="text-xs text-muted-foreground mb-1">Preço</p>
                         <p className="text-sm font-semibold text-foreground">
                           {formatCurrency(listing.price, listing.currency_id)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground mb-1">Available</p>
+                        <p className="text-xs text-muted-foreground mb-1">Disponível</p>
                         <p className="text-sm font-semibold text-foreground">{listing.available_quantity}</p>
                       </div>
                       <div>
@@ -273,11 +273,11 @@ const NoSales = () => {
                               : 'bg-yellow-500/10 text-yellow-500'
                           }`}
                         >
-                          {listing.status}
+                          {listing.status === 'active' ? 'Ativo' : listing.status}
                         </span>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground mb-1">Listed</p>
+                        <p className="text-xs text-muted-foreground mb-1">Publicado</p>
                         <p className="text-sm font-semibold text-foreground">{formatDate(listing.date_created)}</p>
                       </div>
                       <div>
