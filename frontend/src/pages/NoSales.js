@@ -127,8 +127,8 @@ const NoSales = () => {
     <div data-testid="no-sales-page">
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-4xl font-bold text-foreground mb-2">No Sales - Underperforming Listings</h1>
-          <p className="text-muted-foreground">Identify products that need attention or optimization</p>
+          <h1 className="text-4xl font-bold text-foreground mb-2">Sem Vendas - Anúncios com Baixa Performance</h1>
+          <p className="text-muted-foreground">Identifique produtos que precisam de atenção ou otimização</p>
         </div>
         <div className="flex space-x-2">
           <Button 
@@ -138,7 +138,7 @@ const NoSales = () => {
             data-testid="export-no-sales-button"
           >
             <Download className="w-4 h-4 mr-2" />
-            Export
+            Exportar
           </Button>
           <Button 
             onClick={handleRefresh} 
@@ -147,7 +147,7 @@ const NoSales = () => {
             data-testid="refresh-no-sales-button"
           >
             <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
+            Atualizar
           </Button>
         </div>
       </div>
@@ -155,16 +155,16 @@ const NoSales = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         <div className="bg-card border border-border rounded-xl p-6">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-sm text-muted-foreground">Listings with No Sales</p>
+            <p className="text-sm text-muted-foreground">Anúncios sem Vendas</p>
             <AlertCircle className="w-5 h-5 text-yellow-500" />
           </div>
           <p className="text-3xl font-bold text-foreground">{stats.total}</p>
-          <p className="text-xs text-muted-foreground mt-1">Out of {stats.checked_items} checked</p>
+          <p className="text-xs text-muted-foreground mt-1">De {stats.checked_items} verificados</p>
         </div>
 
         <div className="bg-card border border-border rounded-xl p-6">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-sm text-muted-foreground">Time Period</p>
+            <p className="text-sm text-muted-foreground">Período de Tempo</p>
             <Calendar className="w-5 h-5 text-blue-500" />
           </div>
           <Select value={daysPeriod.toString()} onValueChange={(val) => setDaysPeriod(parseInt(val))}>
@@ -172,17 +172,17 @@ const NoSales = () => {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="7">Last 7 days</SelectItem>
-              <SelectItem value="30">Last 30 days</SelectItem>
-              <SelectItem value="60">Last 60 days</SelectItem>
-              <SelectItem value="90">Last 90 days</SelectItem>
+              <SelectItem value="7">Últimos 7 dias</SelectItem>
+              <SelectItem value="30">Últimos 30 dias</SelectItem>
+              <SelectItem value="60">Últimos 60 dias</SelectItem>
+              <SelectItem value="90">Últimos 90 dias</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         <div className="bg-card border border-border rounded-xl p-6">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-sm text-muted-foreground">Potential Revenue</p>
+            <p className="text-sm text-muted-foreground">Receita Potencial</p>
             <DollarSign className="w-5 h-5 text-green-500" />
           </div>
           <p className="text-3xl font-bold text-foreground">
@@ -191,7 +191,7 @@ const NoSales = () => {
               listings[0]?.currency_id || 'BRL'
             )}
           </p>
-          <p className="text-xs text-muted-foreground mt-1">Total inventory value</p>
+          <p className="text-xs text-muted-foreground mt-1">Valor total em estoque</p>
         </div>
       </div>
 
