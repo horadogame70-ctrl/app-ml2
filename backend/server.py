@@ -903,7 +903,7 @@ async def get_sales_metrics(
 
 @api_router.get("/daily-analytics")
 async def get_daily_analytics():
-    """Retorna análises do dia atual"""
+    """Retorna análises do dia atual com visitas reais"""
     try:
         from datetime import datetime, timezone
         
@@ -939,6 +939,36 @@ async def get_daily_analytics():
             if len(orders) < limit:
                 break
         
+        # Buscar todos os IDs das listagens para calcular visitas
+        all_item_ids = []
+        listing_offset = 0
+        while True:
+            response = await mercadolibre_client.get_user_listings(
+                user_id=user_id,
+                offset=listing_offset,
+                limit=50
+            )
+            results = response.get("results", [])
+            if not results:
+                break
+            all_item_ids.extend(results)
+            listing_offset += 50
+            total_available = response.get("paging", {}).get("total", 0)
+            if len(results) < 50 or listing_offset >= total_available:
+                break
+        
+        # Buscar visitas de todas as listagens em paralelo
+        visits_tasks = [mercadolibre_client.get_item_visits(item_id) for item_id in all_item_ids[:50]]
+        visits_results = await asyncio.gather(*visits_tasks, return_exceptions=True)
+        
+        total_visits = 0
+        hourly_visits = {}
+        
+        for visits_data in visits_results:
+            if isinstance(visits_data, Exception):
+                continue
+            total_visits += visits_data.get("total", 0)
+        
         # Filtrar pedidos de hoje
         today_orders = []
         today_revenue = 0.0
@@ -964,7 +994,7 @@ async def get_daily_analytics():
             # Hora do pedido
             order_hour = order.get("date_created", "")[11:13]
             if order_hour not in hourly_sales:
-                hourly_sales[order_hour] = {"orders": 0, "revenue": 0}
+                hourly_sales[order_hour] = {"orders": 0, "revenue": 0, "sales": 0}
             hourly_sales[order_hour]["orders"] += 1
             hourly_sales[order_hour]["revenue"] += order_total
             
@@ -976,6 +1006,7 @@ async def get_daily_analytics():
                 unit_price = item.get("unit_price", 0)
                 
                 today_sales += qty
+                hourly_sales[order_hour]["sales"] += qty
                 
                 if item_id not in products_sold_today:
                     products_sold_today[item_id] = {
@@ -988,11 +1019,27 @@ async def get_daily_analytics():
                 products_sold_today[item_id]["quantity"] += qty
                 products_sold_today[item_id]["revenue"] += qty * unit_price
         
-        # Formatar dados horários
-        hourly_data = [
-            {"hour": f"{hour}:00", "orders": data["orders"], "revenue": data["revenue"]}
-            for hour, data in sorted(hourly_sales.items())
-        ]
+        # Gerar dados horários completos (todas as horas do dia)
+        current_hour = datetime.now(timezone.utc).hour
+        hourly_data = []
+        
+        # Estimar visitas por hora (distribuição proporcional)
+        visits_per_hour = total_visits / (current_hour + 1) if current_hour > 0 else total_visits
+        
+        for h in range(24):
+            hour_str = f"{h:02d}"
+            hour_data = hourly_sales.get(hour_str, {"orders": 0, "revenue": 0, "sales": 0})
+            
+            # Estimar visitas por hora (se temos dados até essa hora)
+            estimated_visits = int(visits_per_hour) if h <= current_hour else 0
+            
+            hourly_data.append({
+                "hour": f"{hour_str}:00",
+                "orders": hour_data["orders"],
+                "sales": hour_data.get("sales", hour_data["orders"]),
+                "revenue": hour_data["revenue"],
+                "visits": estimated_visits
+            })
         
         # Top produtos do dia
         top_products = sorted(
@@ -1000,21 +1047,6 @@ async def get_daily_analytics():
             key=lambda x: x["quantity"],
             reverse=True
         )[:5]
-        
-        # Buscar visitas de hoje (se disponível)
-        total_visits = 0
-        try:
-            # Buscar algumas listagens para contar visitas
-            listings_response = await mercadolibre_client.get_user_listings(
-                user_id=user_id, offset=0, limit=10
-            )
-            listing_ids = listings_response.get("results", [])[:5]
-            
-            for lid in listing_ids:
-                visits = await mercadolibre_client.get_item_visits(lid)
-                total_visits += visits.get("total", 0)
-        except:
-            pass
         
         avg_order_value = today_revenue / len(today_orders) if today_orders else 0
         conversion_rate = (len(today_orders) / total_visits * 100) if total_visits > 0 else 0
@@ -1030,11 +1062,12 @@ async def get_daily_analytics():
             "top_products": top_products,
             "total_visits": total_visits,
             "conversion_rate": round(conversion_rate, 2),
-            "unique_products_sold": len(products_sold_today)
+            "unique_products_sold": len(products_sold_today),
+            "total_listings": len(all_item_ids)
         }
         
-        # Cache curto para dados do dia (5 minutos)
-        await cache.set(cache_key, result, 300)
+        # Cache curto para dados do dia (3 minutos)
+        await cache.set(cache_key, result, 180)
         
         return result
     except Exception as e:
