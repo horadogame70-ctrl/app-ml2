@@ -193,28 +193,28 @@ const Listings = () => {
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="paused">Paused</SelectItem>
-              <SelectItem value="closed">Closed</SelectItem>
+              <SelectItem value="active">Ativo</SelectItem>
+              <SelectItem value="paused">Pausado</SelectItem>
+              <SelectItem value="closed">Encerrado</SelectItem>
             </SelectContent>
           </Select>
           <Select value={sortBy} onValueChange={(val) => { setSortBy(val); setCurrentPage(1); }}>
             <SelectTrigger data-testid="sort-select">
               <ArrowUpDown className="w-4 h-4 mr-2" />
-              <SelectValue placeholder="Sort by" />
+              <SelectValue placeholder="Ordenar" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="date_desc">Newest First</SelectItem>
-              <SelectItem value="date_asc">Oldest First</SelectItem>
-              <SelectItem value="price_desc">Price: High to Low</SelectItem>
-              <SelectItem value="price_asc">Price: Low to High</SelectItem>
+              <SelectItem value="date_desc">Mais Recentes</SelectItem>
+              <SelectItem value="date_asc">Mais Antigos</SelectItem>
+              <SelectItem value="price_desc">Preço: Maior para Menor</SelectItem>
+              <SelectItem value="price_asc">Preço: Menor para Maior</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div className="flex items-center justify-between mt-4">
           <div className="text-sm text-muted-foreground">
-            Showing <span className="font-semibold text-foreground">{((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, total)}</span> of{' '}
-            <span className="font-semibold text-foreground">{total}</span> listings (Page {currentPage} of {totalPages})
+            Mostrando <span className="font-semibold text-foreground">{((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, total)}</span> de{' '}
+            <span className="font-semibold text-foreground">{total}</span> anúncios (Página {currentPage} de {totalPages})
           </div>
         </div>
       </div>
