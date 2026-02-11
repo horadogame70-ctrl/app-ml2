@@ -39,7 +39,7 @@ const NoSales = () => {
       });
     } catch (error) {
       console.error('Error fetching no-sales listings:', error);
-      toast.error('Failed to load listings with no sales');
+      toast.error('Erro ao carregar anúncios sem vendas');
     } finally {
       setLoading(false);
     }
