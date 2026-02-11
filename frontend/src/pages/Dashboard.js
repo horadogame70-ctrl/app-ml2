@@ -13,6 +13,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [insights, setInsights] = useState([]);
+  const [insightsLoading, setInsightsLoading] = useState(true);
 
   useEffect(() => {
     fetchDashboardData();
@@ -29,7 +30,7 @@ const Dashboard = () => {
   const fetchDashboardData = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const userRes = await axios.get(`${API}/user/profile`);
+      const userRes = await axios.get(`${API}/user/profile`, { timeout: 60000 });
       setUser(userRes.data);
       if (silent) toast.success('Dashboard atualizado automaticamente');
     } catch (error) {
@@ -42,11 +43,14 @@ const Dashboard = () => {
 
   const fetchInsights = async (silent = false) => {
     try {
+      if (!silent) setInsightsLoading(true);
       const response = await axios.get(`${API}/insights/dashboard`, { timeout: 120000 });
       setInsights(response.data.insights || []);
     } catch (error) {
       console.error('Error fetching insights:', error);
       if (!silent) toast.error('Erro ao carregar insights');
+    } finally {
+      setInsightsLoading(false);
     }
   };
 
