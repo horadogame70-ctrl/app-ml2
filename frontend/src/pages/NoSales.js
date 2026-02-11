@@ -202,8 +202,8 @@ const NoSales = () => {
       ) : listings.length === 0 ? (
         <div className="text-center py-16 bg-card border border-border rounded-xl" data-testid="no-listings-message">
           <TrendingDown className="w-16 h-16 text-green-500 mx-auto mb-4" />
-          <h3 className="text-xl font-semibold text-foreground mb-2">Great News!</h3>
-          <p className="text-muted-foreground mb-4">All your active listings have sales. Keep up the good work!</p>
+          <h3 className="text-xl font-semibold text-foreground mb-2">Ótimas Notícias!</h3>
+          <p className="text-muted-foreground mb-4">Todos os seus anúncios ativos têm vendas. Continue assim!</p>
         </div>
       ) : (
         <motion.div
