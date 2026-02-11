@@ -591,6 +591,7 @@ async def get_market_analysis(item_id: str):
             },
             "performance": {
                 "total_visits": total_visits,
+                "visits_available": visits_available,
                 "sold_quantity": sold_quantity,
                 "available_quantity": available_quantity,
                 "conversion_rate": round(conversion_rate, 2),
