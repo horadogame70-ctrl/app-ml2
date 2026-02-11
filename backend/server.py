@@ -416,30 +416,27 @@ async def get_market_analysis(item_id: str):
         user_price = item_details.get("price", 0)
         title = item_details.get("title", "")
         
-        # Buscar por categoria para melhores resultados
-        search_query = " ".join(title.split()[:5]) if title else ""
-        
-        search_response = await mercadolibre_client.search_listings(
-            seller_id="",
-            query=search_query,
-            offset=0,
-            limit=20,
-            sort="price_asc"
-        )
-        
+        # Tentar buscar por categoria
         competitors = []
-        for result in search_response.get("results", [])[:15]:
-            if result.get("id") != clean_item_id:
-                competitors.append({
-                    "id": result.get("id"),
-                    "title": result.get("title"),
-                    "price": result.get("price"),
-                    "currency_id": result.get("currency_id"),
-                    "sold_quantity": result.get("sold_quantity", 0),
-                    "condition": result.get("condition"),
-                    "thumbnail": result.get("thumbnail"),
-                    "permalink": result.get("permalink")
-                })
+        try:
+            # Buscar por categoria (mais confiável)
+            category_url = f"/sites/MLB/search?category={category_id}&limit=20&sort=price_asc"
+            search_response = await mercadolibre_client._make_request("GET", category_url)
+            
+            for result in search_response.get("results", [])[:15]:
+                if result.get("id") != clean_item_id:
+                    competitors.append({
+                        "id": result.get("id"),
+                        "title": result.get("title"),
+                        "price": result.get("price"),
+                        "currency_id": result.get("currency_id"),
+                        "sold_quantity": result.get("sold_quantity", 0),
+                        "condition": result.get("condition"),
+                        "thumbnail": result.get("thumbnail"),
+                        "permalink": result.get("permalink")
+                    })
+        except Exception as search_error:
+            logger.warning(f"Could not search competitors: {search_error}")
         
         competitor_prices = [c["price"] for c in competitors if c["price"]]
         avg_market_price = sum(competitor_prices) / len(competitor_prices) if competitor_prices else user_price
@@ -447,12 +444,14 @@ async def get_market_analysis(item_id: str):
         max_market_price = max(competitor_prices) if competitor_prices else user_price
         
         price_position = "competitive"
-        if user_price < avg_market_price * 0.9:
-            price_position = "below_market"
-        elif user_price > avg_market_price * 1.1:
-            price_position = "above_market"
+        if competitor_prices:
+            if user_price < avg_market_price * 0.9:
+                price_position = "below_market"
+            elif user_price > avg_market_price * 1.1:
+                price_position = "above_market"
         
         recommendation = ""
+        recommended_price = user_price
         if price_position == "above_market":
             recommended_price = avg_market_price * 0.95
             recommendation = f"Consider lowering price to around {recommended_price:.2f} to be more competitive"
