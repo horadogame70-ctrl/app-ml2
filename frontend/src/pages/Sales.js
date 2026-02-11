@@ -112,7 +112,7 @@ const Sales = () => {
     setRefreshing(true);
     await fetchSalesData();
     setRefreshing(false);
-    toast.success('Sales data refreshed!');
+    toast.success('Dados de vendas atualizados!');
   };
 
   const exportSalesToCSV = () => {
