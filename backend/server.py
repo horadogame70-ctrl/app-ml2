@@ -896,11 +896,9 @@ async def get_promotions():
         
         result = {
             "promotions": promotions,
-            "total": len(promotions)
+            "total": len(promotions),
+            "data_source": "real_time"
         }
-        
-        # Salva no cache
-        await cache.set(cache_key, result, CacheConfig.PROMOTIONS)
         
         return result
     except Exception as e:
