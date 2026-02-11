@@ -163,21 +163,21 @@ const Sales = () => {
 
   const stats = [
     {
-      title: 'Total Sales',
+      title: 'Total de Vendas',
       value: salesData?.total_sales || 0,
       icon: Package,
       color: 'from-blue-500 to-blue-600',
       testId: 'sales-total-sales'
     },
     {
-      title: 'Total Revenue',
+      title: 'Receita Total',
       value: formatCurrency(salesData?.total_revenue || 0, salesData?.currency_id),
       icon: DollarSign,
       color: 'from-green-500 to-green-600',
       testId: 'sales-total-revenue'
     },
     {
-      title: 'Total Orders',
+      title: 'Total de Pedidos',
       value: salesData?.total_orders || 0,
       icon: TrendingUp,
       color: 'from-yellow-500 to-yellow-600',
