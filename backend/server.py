@@ -776,15 +776,9 @@ async def get_listing_detail(item_id: str):
 
 @api_router.get("/promotions")
 async def get_promotions():
+    """Lista todas as promoções ativas - dados em tempo real"""
     try:
-        # Tenta obter do cache primeiro
-        cache_key = "promotions_list"
-        cached = await cache.get(cache_key)
-        if cached:
-            logger.info("Promotions list from cache")
-            return cached
-        
-        logger.info("Fetching listings with promotions using /prices endpoint")
+        logger.info("Fetching all listings with promotions (no cache)")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
@@ -810,20 +804,11 @@ async def get_promotions():
         
         promotions = []
         
-        # Fetch details and prices in parallel with individual caching
+        # Fetch details and prices in parallel - sempre buscar dados frescos
         async def get_item_with_prices(item_id):
-            # Cache individual de cada item
-            item_cache_key = f"item_prices_{item_id}"
-            cached_item = await cache.get(item_cache_key)
-            if cached_item:
-                return cached_item
-            
             details = await mercadolibre_client.get_listing_details(item_id)
             prices_data = await mercadolibre_client.get_item_prices(item_id)
-            
-            result = {"details": details, "prices": prices_data}
-            await cache.set(item_cache_key, result, CacheConfig.ITEM_PRICES)
-            return result
+            return {"details": details, "prices": prices_data}
         
         tasks = [get_item_with_prices(item_id) for item_id in all_item_ids]
         results = await asyncio.gather(*tasks, return_exceptions=True)
