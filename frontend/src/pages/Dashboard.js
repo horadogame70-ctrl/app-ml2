@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { Package, DollarSign, TrendingUp, Tag, RefreshCw, AlertTriangle, CheckCircle, Info } from 'lucide-react';
+import { Package, TrendingUp, Tag, RefreshCw, AlertTriangle, CheckCircle, Info, BarChart3, Clock, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 
@@ -9,25 +9,18 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 const Dashboard = () => {
-  const [summary, setSummary] = useState(null);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [insights, setInsights] = useState([]);
-  const [ordersRevenue, setOrdersRevenue] = useState(null);
-  const [promotionsCount, setPromotionsCount] = useState(null);
 
   useEffect(() => {
     fetchDashboardData();
     fetchInsights();
-    fetchOrdersRevenue();
-    fetchPromotionsCount();
     
     const interval = setInterval(() => {
       fetchDashboardData(true);
       fetchInsights(true);
-      fetchOrdersRevenue(true);
-      fetchPromotionsCount(true);
     }, 300000);
     
     return () => clearInterval(interval);
@@ -36,37 +29,14 @@ const Dashboard = () => {
   const fetchDashboardData = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const [summaryRes, userRes] = await Promise.all([
-        axios.get(`${API}/dashboard/summary`),
-        axios.get(`${API}/user/profile`)
-      ]);
-      setSummary(summaryRes.data);
+      const userRes = await axios.get(`${API}/user/profile`);
       setUser(userRes.data);
-      if (silent) toast.success('Dashboard refreshed automatically');
+      if (silent) toast.success('Dashboard atualizado automaticamente');
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
-      if (!silent) toast.error('Failed to load dashboard data');
+      if (!silent) toast.error('Erro ao carregar dados do dashboard');
     } finally {
       if (!silent) setLoading(false);
-    }
-  };
-
-  const fetchOrdersRevenue = async (silent = false) => {
-    try {
-      const response = await axios.get(`${API}/orders/revenue`, { timeout: 120000 });
-      setOrdersRevenue(response.data);
-    } catch (error) {
-      console.error('Error fetching orders revenue:', error);
-      if (!silent) toast.error('Failed to load orders revenue');
-    }
-  };
-
-  const fetchPromotionsCount = async (silent = false) => {
-    try {
-      const response = await axios.get(`${API}/promotions/count`, { timeout: 120000 });
-      setPromotionsCount(response.data.count);
-    } catch (error) {
-      console.error('Error fetching promotions count:', error);
     }
   };
 
@@ -76,7 +46,7 @@ const Dashboard = () => {
       setInsights(response.data.insights || []);
     } catch (error) {
       console.error('Error fetching insights:', error);
-      if (!silent) toast.error('Failed to load insights');
+      if (!silent) toast.error('Erro ao carregar insights');
     }
   };
 
@@ -84,10 +54,8 @@ const Dashboard = () => {
     setRefreshing(true);
     await fetchDashboardData();
     await fetchInsights();
-    await fetchOrdersRevenue();
-    await fetchPromotionsCount();
     setRefreshing(false);
-    toast.success('Dashboard refreshed!');
+    toast.success('Dashboard atualizado!');
   };
 
   const containerVariants = {
@@ -105,19 +73,6 @@ const Dashboard = () => {
     show: { opacity: 1, y: 0 }
   };
 
-  const formatCurrency = (value, currency = 'BRL') => {
-    if (value === null || value === undefined) return 'R$ 0,00';
-    const safeCurrency = currency || 'BRL';
-    try {
-      return new Intl.NumberFormat('pt-BR', {
-        style: 'currency',
-        currency: safeCurrency
-      }).format(value);
-    } catch (e) {
-      return `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96" data-testid="loading-spinner">
@@ -126,46 +81,13 @@ const Dashboard = () => {
     );
   }
 
-  const stats = [
-    {
-      title: 'Active Listings',
-      value: summary?.total_listings || 0,
-      subtitle: summary?.total_inactive > 0 ? `Inactive: ${summary.total_inactive}` : null,
-      icon: Package,
-      color: 'from-blue-500 to-blue-600',
-      testId: 'stat-total-listings'
-    },
-    {
-      title: 'Total Sales',
-      value: summary?.total_sales || 0,
-      icon: TrendingUp,
-      color: 'from-green-500 to-green-600',
-      testId: 'stat-total-sales'
-    },
-    {
-      title: 'Paid Orders Revenue',
-      value: ordersRevenue ? formatCurrency(ordersRevenue.total_revenue || 0, ordersRevenue.currency_id || summary?.currency_id) : 'Loading...',
-      subtitle: ordersRevenue?.gross_revenue ? `Gross: ${formatCurrency(ordersRevenue.gross_revenue, ordersRevenue.currency_id)}` : null,
-      icon: DollarSign,
-      color: 'from-yellow-500 to-yellow-600',
-      testId: 'stat-orders-revenue'
-    },
-    {
-      title: 'Active Promotions',
-      value: promotionsCount !== null ? promotionsCount : 'Loading...',
-      subtitle: promotionsCount !== null ? 'Price discounts' : null,
-      icon: Tag,
-      color: 'from-purple-500 to-purple-600',
-      testId: 'stat-active-promotions'
-    }
-  ];
-
   return (
     <div data-testid="dashboard-page">
+      {/* Header de Boas Vindas */}
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-4xl font-bold text-foreground mb-2">Welcome back, {user?.nickname || 'User'}!</h1>
-          <p className="text-muted-foreground">Here's what's happening with your MercadoLibre store today.</p>
+          <h1 className="text-4xl font-bold text-foreground mb-2">Olá, {user?.nickname || 'Usuário'}!</h1>
+          <p className="text-muted-foreground">Confira as novidades e recomendações para sua loja no MercadoLibre.</p>
         </div>
         <Button 
           onClick={handleRefresh} 
@@ -174,50 +96,20 @@ const Dashboard = () => {
           data-testid="dashboard-refresh-button"
         >
           <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-          Refresh
+          Atualizar
         </Button>
       </div>
 
+      {/* Business Insights */}
       <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
-      >
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <motion.div
-              key={stat.title}
-              variants={itemVariants}
-              whileHover={{ y: -4, transition: { duration: 0.2 } }}
-              className="bg-card border border-border rounded-xl p-6 shadow-sm hover:border-primary/50 transition-colors"
-              data-testid={stat.testId}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className={`w-12 h-12 rounded-lg bg-gradient-to-br ${stat.color} flex items-center justify-center`}>
-                  <Icon className="w-6 h-6 text-white" />
-                </div>
-              </div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-1">{stat.title}</h3>
-              <p className="text-2xl font-bold text-foreground">{stat.value}</p>
-              {stat.subtitle && (
-                <p className="text-xs text-muted-foreground mt-1">{stat.subtitle}</p>
-              )}
-            </motion.div>
-          );
-        })}
-      </motion.div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
         className="bg-card border border-border rounded-xl p-6 shadow-sm mb-8"
       >
-        <h2 className="text-xl font-bold text-foreground mb-4">Business Insights & Recommendations</h2>
+        <h2 className="text-xl font-bold text-foreground mb-4">Insights e Recomendações</h2>
         {insights.length === 0 ? (
-          <p className="text-muted-foreground">Loading insights...</p>
+          <p className="text-muted-foreground">Carregando insights...</p>
         ) : (
           <div className="space-y-3">
             {insights.map((insight, index) => {
@@ -234,8 +126,9 @@ const Dashboard = () => {
               };
               
               return (
-                <div
+                <motion.div
                   key={index}
+                  variants={itemVariants}
                   className={`p-4 rounded-lg border ${colorClasses[insight.type]} transition-all hover:scale-[1.01]`}
                   data-testid={`insight-${index}`}
                 >
@@ -247,47 +140,75 @@ const Dashboard = () => {
                       <p className="text-xs font-medium text-foreground">→ {insight.action}</p>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
         )}
       </motion.div>
 
+      {/* Quick Actions */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.5 }}
+        transition={{ delay: 0.3 }}
         className="bg-card border border-border rounded-xl p-6 shadow-sm"
       >
-        <h2 className="text-xl font-bold text-foreground mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <h2 className="text-xl font-bold text-foreground mb-4">Acesso Rápido</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <a
             href="/listings"
             className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
             data-testid="quick-action-view-listings"
           >
-            <Package className="w-8 h-8 text-primary mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="font-semibold text-foreground mb-1">View All Listings</h3>
-            <p className="text-sm text-muted-foreground">Browse and manage your products</p>
+            <Package className="w-8 h-8 text-blue-500 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">Meus Anúncios</h3>
+            <p className="text-sm text-muted-foreground">Gerencie seus produtos</p>
           </a>
           <a
             href="/promotions"
             className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
             data-testid="quick-action-check-promotions"
           >
-            <Tag className="w-8 h-8 text-primary mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="font-semibold text-foreground mb-1">Check Promotions</h3>
-            <p className="text-sm text-muted-foreground">See active promotional campaigns</p>
+            <Tag className="w-8 h-8 text-purple-500 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">Promoções</h3>
+            <p className="text-sm text-muted-foreground">Veja promoções ativas</p>
           </a>
           <a
             href="/sales"
             className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
             data-testid="quick-action-analyze-sales"
           >
-            <TrendingUp className="w-8 h-8 text-primary mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="font-semibold text-foreground mb-1">Analyze Sales</h3>
-            <p className="text-sm text-muted-foreground">View detailed sales analytics</p>
+            <BarChart3 className="w-8 h-8 text-green-500 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">Vendas</h3>
+            <p className="text-sm text-muted-foreground">Análise de vendas</p>
+          </a>
+          <a
+            href="/daily-analytics"
+            className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
+            data-testid="quick-action-daily-analytics"
+          >
+            <Clock className="w-8 h-8 text-yellow-500 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">Analytics Diário</h3>
+            <p className="text-sm text-muted-foreground">Dados do dia</p>
+          </a>
+          <a
+            href="/no-sales"
+            className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
+            data-testid="quick-action-no-sales"
+          >
+            <TrendingUp className="w-8 h-8 text-orange-500 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">Sem Vendas</h3>
+            <p className="text-sm text-muted-foreground">Produtos parados</p>
+          </a>
+          <a
+            href="/market-analysis"
+            className="p-4 bg-secondary rounded-lg hover:bg-accent transition-colors group"
+            data-testid="quick-action-market-analysis"
+          >
+            <Search className="w-8 h-8 text-cyan-500 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="font-semibold text-foreground mb-1">Análise de Anúncio</h3>
+            <p className="text-sm text-muted-foreground">Performance detalhada</p>
           </a>
         </div>
       </motion.div>
