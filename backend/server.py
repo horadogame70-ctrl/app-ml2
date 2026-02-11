@@ -414,9 +414,16 @@ async def get_market_analysis(item_id: str):
         if not item_details or "error" in item_details:
             raise HTTPException(status_code=404, detail=f"Item {clean_item_id} not found")
         
-        # Buscar visitas do item
-        visits_data = await mercadolibre_client.get_item_visits(clean_item_id)
-        total_visits = visits_data.get("total", 0)
+        # Tentar buscar visitas do item (pode falhar com 403)
+        total_visits = 0
+        visits_available = False
+        try:
+            visits_data = await mercadolibre_client.get_item_visits(clean_item_id)
+            if visits_data and "total" in visits_data and visits_data.get("total", 0) > 0:
+                total_visits = visits_data.get("total", 0)
+                visits_available = True
+        except Exception as e:
+            logger.warning(f"Visits API not available for {clean_item_id}: {str(e)}")
         
         # Buscar preços e promoções
         prices_data = await mercadolibre_client.get_item_prices(clean_item_id)
