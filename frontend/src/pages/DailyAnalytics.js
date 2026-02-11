@@ -3,13 +3,13 @@ import axios from 'axios';
 import { motion } from 'framer-motion';
 import { 
   TrendingUp, DollarSign, ShoppingCart, Package, 
-  RefreshCw, Clock, Eye, Target, Zap 
+  RefreshCw, Clock, Target, Zap 
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
-  LineChart,
-  Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -30,7 +30,7 @@ const DailyAnalytics = () => {
   useEffect(() => {
     fetchDailyData();
     
-    const interval = setInterval(fetchDailyData, 300000);
+    const interval = setInterval(fetchDailyData, 60000); // Atualiza a cada 1 minuto
     const clockInterval = setInterval(() => {
       setCurrentTime(new Date());
     }, 1000);
@@ -132,34 +132,27 @@ const DailyAnalytics = () => {
 
   const secondaryStats = [
     {
-      title: 'Visitas Totais',
-      value: data?.total_visits?.toLocaleString('pt-BR') || '0',
-      icon: Eye,
-      color: 'text-blue-500',
-      bgColor: 'bg-blue-500/10'
-    },
-    {
-      title: 'Taxa de Conversão',
-      value: `${data?.conversion_rate || 0}%`,
-      icon: TrendingUp,
-      color: 'text-green-500',
-      bgColor: 'bg-green-500/10'
-    },
-    {
-      title: 'Produtos Únicos',
+      title: 'Produtos Únicos Vendidos',
       value: data?.unique_products_sold || 0,
       icon: Zap,
       color: 'text-yellow-500',
       bgColor: 'bg-yellow-500/10'
+    },
+    {
+      title: 'Total de Anúncios',
+      value: data?.total_listings || 0,
+      icon: Package,
+      color: 'text-blue-500',
+      bgColor: 'bg-blue-500/10'
     }
   ];
 
   const hourlyData = data?.hourly_data || [];
   const topProducts = data?.top_products || [];
 
-  // Filtrar apenas horas até a hora atual para o gráfico
+  // Filtrar apenas horas com dados até a hora atual
   const currentHour = new Date().getHours();
-  const filteredHourlyData = hourlyData.filter((_, index) => index <= currentHour);
+  const filteredHourlyData = hourlyData.slice(0, currentHour + 1);
 
   return (
     <div data-testid="daily-analytics-page">
@@ -169,7 +162,7 @@ const DailyAnalytics = () => {
           <div>
             <h1 className="text-4xl font-bold text-foreground mb-2 flex items-center gap-3">
               <Clock className="w-10 h-10 text-primary" />
-              Daily Analytics
+              Analytics Diário
             </h1>
             <p className="text-muted-foreground capitalize">{formatDate(currentTime)}</p>
           </div>
@@ -218,8 +211,8 @@ const DailyAnalytics = () => {
         })}
       </div>
 
-      {/* Stats secundários - Visitas e Conversão */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      {/* Stats secundários */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
         {secondaryStats.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -241,7 +234,7 @@ const DailyAnalytics = () => {
         })}
       </div>
 
-      {/* Gráfico de Visitas e Vendas por Hora */}
+      {/* Gráfico de Vendas por Hora */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -249,21 +242,11 @@ const DailyAnalytics = () => {
       >
         <h2 className="text-xl font-bold text-foreground mb-6 flex items-center gap-2">
           <Clock className="w-5 h-5 text-primary" />
-          Visitas e Vendas por Hora
+          Pedidos e Vendas por Hora
         </h2>
-        {filteredHourlyData.length > 0 ? (
+        {filteredHourlyData.length > 0 && filteredHourlyData.some(d => d.orders > 0 || d.sales > 0) ? (
           <ResponsiveContainer width="100%" height={350}>
-            <LineChart data={filteredHourlyData}>
-              <defs>
-                <linearGradient id="colorVisits" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1}/>
-                </linearGradient>
-                <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#22c55e" stopOpacity={0.8}/>
-                  <stop offset="95%" stopColor="#22c55e" stopOpacity={0.1}/>
-                </linearGradient>
-              </defs>
+            <BarChart data={filteredHourlyData}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
               <XAxis
                 dataKey="hour"
@@ -272,17 +255,8 @@ const DailyAnalytics = () => {
                 tickFormatter={(value) => value.replace(':00', 'h')}
               />
               <YAxis 
-                yAxisId="left"
                 stroke="hsl(var(--muted-foreground))" 
                 fontSize={12}
-                label={{ value: 'Visitas', angle: -90, position: 'insideLeft', fill: 'hsl(var(--muted-foreground))' }}
-              />
-              <YAxis 
-                yAxisId="right"
-                orientation="right"
-                stroke="hsl(var(--muted-foreground))" 
-                fontSize={12}
-                label={{ value: 'Vendas', angle: 90, position: 'insideRight', fill: 'hsl(var(--muted-foreground))' }}
               />
               <Tooltip
                 contentStyle={{
@@ -293,9 +267,8 @@ const DailyAnalytics = () => {
                 }}
                 formatter={(value, name) => {
                   const labels = {
-                    visits: 'Visitas',
-                    sales: 'Vendas',
-                    orders: 'Pedidos'
+                    orders: 'Pedidos',
+                    sales: 'Itens Vendidos'
                   };
                   return [value, labels[name] || name];
                 }}
@@ -303,37 +276,31 @@ const DailyAnalytics = () => {
               <Legend 
                 formatter={(value) => {
                   const labels = {
-                    visits: 'Visitas',
-                    sales: 'Vendas'
+                    orders: 'Pedidos',
+                    sales: 'Itens Vendidos'
                   };
                   return labels[value] || value;
                 }}
               />
-              <Line
-                yAxisId="left"
-                type="monotone"
-                dataKey="visits"
-                stroke="#3b82f6"
-                strokeWidth={3}
-                dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }}
-                activeDot={{ r: 6, stroke: '#3b82f6', strokeWidth: 2 }}
+              <Bar
+                dataKey="orders"
+                fill="#3b82f6"
+                radius={[4, 4, 0, 0]}
+                name="orders"
               />
-              <Line
-                yAxisId="right"
-                type="monotone"
+              <Bar
                 dataKey="sales"
-                stroke="#22c55e"
-                strokeWidth={3}
-                dot={{ fill: '#22c55e', strokeWidth: 2, r: 4 }}
-                activeDot={{ r: 6, stroke: '#22c55e', strokeWidth: 2 }}
+                fill="#22c55e"
+                radius={[4, 4, 0, 0]}
+                name="sales"
               />
-            </LineChart>
+            </BarChart>
           </ResponsiveContainer>
         ) : (
           <div className="text-center py-16 text-muted-foreground">
             <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>Nenhum dado registrado hoje ainda</p>
-            <p className="text-sm">Os dados serão exibidos conforme as visitas e vendas acontecerem</p>
+            <p>Nenhuma venda registrada hoje ainda</p>
+            <p className="text-sm">Os dados serão exibidos conforme as vendas acontecerem</p>
           </div>
         )}
       </motion.div>
@@ -397,6 +364,14 @@ const DailyAnalytics = () => {
           </p>
         </motion.div>
       )}
+
+      {/* Indicador de dados em tempo real */}
+      <div className="mt-4 text-center">
+        <p className="text-xs text-muted-foreground flex items-center justify-center gap-2">
+          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+          Dados em tempo real - última atualização: {formatTime(currentTime)}
+        </p>
+      </div>
     </div>
   );
 };
