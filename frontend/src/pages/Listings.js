@@ -49,7 +49,7 @@ const Listings = () => {
       setTotal(response.data.total || 0);
     } catch (error) {
       console.error('Error fetching listings:', error);
-      toast.error('Failed to load listings');
+      toast.error('Erro ao carregar anúncios');
     } finally {
       setLoading(false);
     }
