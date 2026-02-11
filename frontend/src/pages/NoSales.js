@@ -281,15 +281,15 @@ const NoSales = () => {
                         <p className="text-sm font-semibold text-foreground">{formatDate(listing.date_created)}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground mb-1">Age</p>
+                        <p className="text-xs text-muted-foreground mb-1">Idade</p>
                         <p className={`text-sm font-semibold ${isVeryOld ? 'text-red-500' : 'text-yellow-500'}`}>
-                          {daysOld} days
+                          {daysOld} dias
                         </p>
                       </div>
                     </div>
                     <div className="mt-4 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
                       <p className="text-xs text-yellow-600 dark:text-yellow-400">
-                        <strong>Suggestion:</strong> Consider updating the title, improving photos, adjusting the price, or adding promotions to boost visibility.
+                        <strong>Sugestão:</strong> Considere atualizar o título, melhorar as fotos, ajustar o preço ou adicionar promoções para aumentar a visibilidade.
                       </p>
                     </div>
                   </div>
