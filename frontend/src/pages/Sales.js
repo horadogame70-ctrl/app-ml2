@@ -135,7 +135,7 @@ const Sales = () => {
     a.href = url;
     a.download = `sales_report_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
-    toast.success('Sales report exported!');
+    toast.success('Relatório de vendas exportado!');
   };
 
   const formatCurrency = (value, currency = 'BRL') => {
