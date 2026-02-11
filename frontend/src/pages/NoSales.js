@@ -74,7 +74,7 @@ const NoSales = () => {
     a.href = url;
     a.download = `no_sales_listings_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
-    toast.success('CSV exported successfully!');
+    toast.success('CSV exportado com sucesso!');
   };
 
   const formatCurrency = (value, currency = 'BRL') => {
