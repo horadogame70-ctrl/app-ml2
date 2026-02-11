@@ -178,21 +178,10 @@ const MarketAnalysis = () => {
           </div>
 
           {/* Métricas de Performance */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-card border border-border rounded-xl p-4 text-center"
-            >
-              <Eye className="w-8 h-8 text-blue-500 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-foreground">{analysis.performance.total_visits?.toLocaleString('pt-BR') || 0}</p>
-              <p className="text-xs text-muted-foreground">Visitas</p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.1 }}
               className="bg-card border border-border rounded-xl p-4 text-center"
             >
               <ShoppingCart className="w-8 h-8 text-green-500 mx-auto mb-2" />
@@ -203,7 +192,7 @@ const MarketAnalysis = () => {
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2 }}
+              transition={{ delay: 0.1 }}
               className="bg-card border border-border rounded-xl p-4 text-center"
             >
               <Package className="w-8 h-8 text-yellow-500 mx-auto mb-2" />
@@ -214,23 +203,33 @@ const MarketAnalysis = () => {
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.3 }}
-              className="bg-card border border-border rounded-xl p-4 text-center"
-            >
-              <TrendingUp className="w-8 h-8 text-purple-500 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-foreground">{analysis.performance.conversion_rate}%</p>
-              <p className="text-xs text-muted-foreground">Conversão</p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.4 }}
+              transition={{ delay: 0.2 }}
               className="bg-card border border-border rounded-xl p-4 text-center"
             >
               <TrendingDown className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
               <p className="text-2xl font-bold text-foreground">{formatCurrency(analysis.performance.total_revenue, analysis.item.currency_id)}</p>
               <p className="text-xs text-muted-foreground">Receita Total</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.3 }}
+              className="bg-card border border-border rounded-xl p-4 text-center"
+            >
+              {analysis.performance.visits_available ? (
+                <>
+                  <Eye className="w-8 h-8 text-blue-500 mx-auto mb-2" />
+                  <p className="text-2xl font-bold text-foreground">{analysis.performance.total_visits?.toLocaleString('pt-BR') || 0}</p>
+                  <p className="text-xs text-muted-foreground">Visitas</p>
+                </>
+              ) : (
+                <>
+                  <Eye className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                  <p className="text-lg font-bold text-muted-foreground">N/D</p>
+                  <p className="text-xs text-muted-foreground">Visitas (API restrita)</p>
+                </>
+              )}
             </motion.div>
           </div>
 
