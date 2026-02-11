@@ -129,11 +129,14 @@ class MercadoLibreClient:
     ) -> Dict[str, Any]:
         endpoint = f"/sites/{self.site_id}/search"
         params = {
-            "seller_id": seller_id,
             "offset": offset,
             "limit": min(limit, 50),
             "sort": sort
         }
+        
+        # Só adicionar seller_id se não estiver vazio
+        if seller_id:
+            params["seller_id"] = seller_id
         
         if query:
             params["q"] = query
