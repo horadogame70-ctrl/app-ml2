@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { Tag, ExternalLink, TrendingDown } from 'lucide-react';
+import { Tag, ExternalLink, TrendingDown, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 
@@ -11,6 +11,7 @@ const API = `${BACKEND_URL}/api`;
 const Promotions = () => {
   const [promotions, setPromotions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     fetchPromotions();
@@ -19,14 +20,26 @@ const Promotions = () => {
   const fetchPromotions = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API}/promotions`);
+      const response = await axios.get(`${API}/promotions`, { timeout: 120000 });
       setPromotions(response.data.promotions || []);
     } catch (error) {
       console.error('Error fetching promotions:', error);
-      toast.error('Failed to load promotions');
+      toast.error('Erro ao carregar promoções');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    // Limpar cache de promoções
+    try {
+      await axios.post(`${API}/cache/clear/promotions`);
+      await axios.post(`${API}/cache/clear/item_prices`);
+    } catch (e) {}
+    await fetchPromotions();
+    setRefreshing(false);
+    toast.success('Promoções atualizadas!');
   };
 
   const formatCurrency = (value, currency = 'BRL') => {
@@ -64,15 +77,25 @@ const Promotions = () => {
 
   return (
     <div data-testid="promotions-page">
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold text-foreground mb-2">Active Promotions</h1>
-        <p className="text-muted-foreground">View all your listings with active promotional campaigns</p>
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-4xl font-bold text-foreground mb-2">Promoções Ativas</h1>
+          <p className="text-muted-foreground">Veja todos os seus anúncios com campanhas promocionais ativas</p>
+        </div>
+        <Button 
+          onClick={handleRefresh} 
+          variant="outline"
+          disabled={refreshing}
+        >
+          <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+          Atualizar
+        </Button>
       </div>
 
       <div className="bg-card border border-border rounded-xl p-6 mb-6">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-muted-foreground mb-1">Total Promotions</p>
+            <p className="text-sm text-muted-foreground mb-1">Total de Promoções</p>
             <p className="text-3xl font-bold text-foreground">{promotions.length}</p>
           </div>
           <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center">
@@ -88,10 +111,10 @@ const Promotions = () => {
       ) : promotions.length === 0 ? (
         <div className="text-center py-16 bg-card border border-border rounded-xl" data-testid="no-promotions-message">
           <Tag className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-xl font-semibold text-foreground mb-2">No Active Promotions</h3>
-          <p className="text-muted-foreground mb-4">You don't have any listings with active promotions</p>
+          <h3 className="text-xl font-semibold text-foreground mb-2">Nenhuma Promoção Ativa</h3>
+          <p className="text-muted-foreground mb-4">Você não tem nenhum anúncio com promoção ativa</p>
           <Button variant="outline" onClick={() => window.location.href = '/listings'}>
-            View All Listings
+            Ver Todos os Anúncios
           </Button>
         </div>
       ) : (
@@ -125,7 +148,7 @@ const Promotions = () => {
                     </div>
                   )}
                   <div className="absolute top-3 left-3 bg-purple-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
-                    {promo.promotion_label || `${discount}% Discount`}
+                    {promo.promotion_label || `${discount}% Desconto`}
                   </div>
                 </div>
                 <div className="p-5">
@@ -142,11 +165,11 @@ const Promotions = () => {
                   </div>
                   <div className="grid grid-cols-2 gap-3 mb-4">
                     <div className="bg-secondary rounded-lg p-3">
-                      <p className="text-xs text-muted-foreground mb-1">Sold</p>
+                      <p className="text-xs text-muted-foreground mb-1">Vendidos</p>
                       <p className="text-lg font-bold text-foreground">{promo.sold_quantity}</p>
                     </div>
                     <div className="bg-secondary rounded-lg p-3">
-                      <p className="text-xs text-muted-foreground mb-1">Available</p>
+                      <p className="text-xs text-muted-foreground mb-1">Disponíveis</p>
                       <p className="text-lg font-bold text-foreground">{promo.available_quantity}</p>
                     </div>
                   </div>
@@ -159,7 +182,7 @@ const Promotions = () => {
                   >
                     <Button variant="outline" className="w-full">
                       <ExternalLink className="w-4 h-4 mr-2" />
-                      View on MercadoLibre
+                      Ver no MercadoLibre
                     </Button>
                   </a>
                 </div>
