@@ -841,22 +841,10 @@ async def get_sales_metrics(
             "average_price": avg_price,
             "currency_id": currency_id,
             "top_selling_items": top_selling,
-            "daily_data": daily_data[-30:],  # Últimos 30 dias
+            "daily_data": daily_data[-30:],
             "total_items": len(items_sold),
             "date_from": date_from,
             "date_to": date_to
-        }
-        
-        # Salva no cache
-        await cache.set(cache_key, result, CacheConfig.SALES_ANALYTICS)
-        
-        return result
-            "total_sales": total_sales,
-            "total_revenue": total_revenue,
-            "average_price": avg_price,
-            "currency_id": currency_id,
-            "top_selling_items": top_selling,
-            "total_items": len(results)
         }
         
         # Salva no cache
