@@ -695,39 +695,39 @@ async def get_dashboard_insights():
         if len(low_stock_items) > 0:
             insights.append({
                 "type": "warning",
-                "title": "Low Stock Alert",
-                "message": f"{len(low_stock_items)} items have low stock (≤5 units)",
-                "action": "Restock soon to avoid missed sales",
+                "title": "Alerta de Estoque Baixo",
+                "message": f"{len(low_stock_items)} produtos com estoque baixo (≤5 unidades)",
+                "action": "Reponha o estoque para evitar perder vendas",
                 "priority": "high"
             })
         
         if len(no_sales_items) > 5:
             insights.append({
                 "type": "info",
-                "title": "Products Need Attention",
-                "message": f"{len(no_sales_items)} items have no sales",
-                "action": "Review pricing, photos, or add promotions",
+                "title": "Produtos Precisam de Atenção",
+                "message": f"{len(no_sales_items)} produtos sem vendas",
+                "action": "Revise preços, fotos ou adicione promoções",
                 "priority": "medium"
             })
         
         if len(best_performers) > 0:
             insights.append({
                 "type": "success",
-                "title": "Top Performers",
-                "message": f"{len(best_performers)} items have 20+ sales",
-                "action": "Consider increasing stock for best sellers",
+                "title": "Produtos Campeões",
+                "message": f"{len(best_performers)} produtos com 20+ vendas",
+                "action": "Considere aumentar o estoque dos mais vendidos",
                 "priority": "low"
             })
         
         insights.append({
             "type": "info",
-            "title": "Inventory Value",
-            "message": f"Total inventory value: R$ {total_value:.2f}",
-            "action": "Optimize slow-moving inventory",
+            "title": "Valor do Inventário",
+            "message": f"Valor total em estoque: R$ {total_value:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+            "action": "Otimize produtos com baixa rotatividade",
             "priority": "medium"
         })
         
-        return {
+        result = {
             "insights": insights,
             "stats": {
                 "low_stock_count": len(low_stock_items),
@@ -736,6 +736,11 @@ async def get_dashboard_insights():
                 "total_inventory_value": total_value
             }
         }
+        
+        # Cache por 3 minutos
+        await cache.set(cache_key, result, 180)
+        
+        return result
     except Exception as e:
         logger.error(f"Error generating insights: {str(e)}")
         raise HTTPException(
