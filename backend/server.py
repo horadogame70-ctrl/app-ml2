@@ -296,19 +296,65 @@ async def get_no_sales_listings(
     days: int = Query(30, description="Number of days to check for no sales")
 ):
     try:
+        from datetime import datetime, timedelta, timezone
+        
         logger.info(f"Fetching listings with no sales in last {days} days")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
         
-        response = await mercadolibre_client.get_user_listings(
-            user_id=user_id,
-            offset=0,
-            limit=100
-        )
+        # Calcular data limite
+        cutoff_date = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
         
-        results = response.get("results", [])[:50]
+        # Buscar todos os anúncios
+        all_item_ids = []
+        offset = 0
+        limit = 50
         
-        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in results]
+        while True:
+            response = await mercadolibre_client.get_user_listings(
+                user_id=user_id,
+                offset=offset,
+                limit=limit
+            )
+            results = response.get("results", [])
+            if not results:
+                break
+            all_item_ids.extend(results)
+            offset += limit
+            total_available = response.get("paging", {}).get("total", 0)
+            if len(results) < limit or offset >= total_available:
+                break
+        
+        # Buscar pedidos recentes para identificar itens com vendas
+        items_with_recent_sales = set()
+        orders_offset = 0
+        
+        while orders_offset < 1000:
+            orders_response = await mercadolibre_client.get_orders(
+                seller_id=user_id,
+                offset=orders_offset,
+                limit=50
+            )
+            orders = orders_response.get("results", [])
+            if not orders:
+                break
+            
+            for order in orders:
+                order_date = order.get("date_created", "")[:10]
+                if order_date >= cutoff_date and order.get("status") in ["paid", "approved", "delivered"]:
+                    for item in order.get("order_items", []):
+                        item_id = item.get("item", {}).get("id")
+                        if item_id:
+                            items_with_recent_sales.add(item_id)
+            
+            orders_offset += 50
+            if len(orders) < 50:
+                break
+        
+        # Buscar detalhes dos itens sem vendas recentes
+        items_to_check = [item_id for item_id in all_item_ids if item_id not in items_with_recent_sales]
+        
+        tasks = [mercadolibre_client.get_listing_details(item_id) for item_id in items_to_check]
         details_list = await asyncio.gather(*tasks, return_exceptions=True)
         
         no_sales_listings = []
@@ -317,24 +363,21 @@ async def get_no_sales_listings(
                 continue
             
             try:
-                sold_qty = details.get("sold_quantity", 0)
-                
-                if sold_qty == 0:
-                    listing = {
-                        "id": details.get("id"),
-                        "title": details.get("title"),
-                        "price": details.get("price"),
-                        "currency_id": details.get("currency_id"),
-                        "available_quantity": details.get("available_quantity", 0),
-                        "sold_quantity": sold_qty,
-                        "thumbnail": details.get("thumbnail"),
-                        "permalink": details.get("permalink"),
-                        "status": details.get("status", "active"),
-                        "date_created": details.get("date_created"),
-                        "condition": details.get("condition"),
-                        "listing_type_id": details.get("listing_type_id")
-                    }
-                    no_sales_listings.append(listing)
+                listing = {
+                    "id": details.get("id"),
+                    "title": details.get("title"),
+                    "price": details.get("price"),
+                    "currency_id": details.get("currency_id"),
+                    "available_quantity": details.get("available_quantity", 0),
+                    "sold_quantity": details.get("sold_quantity", 0),
+                    "thumbnail": details.get("thumbnail"),
+                    "permalink": details.get("permalink"),
+                    "status": details.get("status", "active"),
+                    "date_created": details.get("date_created"),
+                    "condition": details.get("condition"),
+                    "listing_type_id": details.get("listing_type_id")
+                }
+                no_sales_listings.append(listing)
             except Exception as e:
                 continue
         
@@ -344,7 +387,8 @@ async def get_no_sales_listings(
             "listings": no_sales_listings,
             "total": len(no_sales_listings),
             "days_period": days,
-            "checked_items": len(results)
+            "checked_items": len(all_item_ids),
+            "items_with_sales": len(items_with_recent_sales)
         }
     except Exception as e:
         logger.error(f"Error fetching no-sales listings: {str(e)}")
