@@ -316,8 +316,8 @@ const Listings = () => {
       {!loading && listings.length === 0 && (
         <div className="text-center py-16" data-testid="no-listings-message">
           <Package className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-xl font-semibold text-foreground mb-2">No listings found</h3>
-          <p className="text-muted-foreground">Try adjusting your search or filter criteria</p>
+          <h3 className="text-xl font-semibold text-foreground mb-2">Nenhum anúncio encontrado</h3>
+          <p className="text-muted-foreground">Tente ajustar sua busca ou filtros</p>
         </div>
       )}
 
@@ -325,7 +325,7 @@ const Listings = () => {
         <div className="bg-card border border-border rounded-xl p-6 mt-6">
           <div className="flex items-center justify-between">
             <div className="text-sm text-muted-foreground">
-              Page {currentPage} of {totalPages}
+              Página {currentPage} de {totalPages}
             </div>
             <div className="flex items-center space-x-2">
               <Button
@@ -335,7 +335,7 @@ const Listings = () => {
                 disabled={currentPage === 1}
                 data-testid="first-page-button"
               >
-                First
+                Primeira
               </Button>
               <Button
                 variant="outline"
