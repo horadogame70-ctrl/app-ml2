@@ -7,6 +7,7 @@ import RegularListings from '@/pages/RegularListings';
 import Promotions from '@/pages/Promotions';
 import NoSales from '@/pages/NoSales';
 import Sales from '@/pages/Sales';
+import DailyAnalytics from '@/pages/DailyAnalytics';
 import MarketAnalysis from '@/pages/MarketAnalysis';
 import Settings from '@/pages/Settings';
 import '@/App.css';
@@ -22,6 +23,7 @@ function App() {
           <Route path="/promotions" element={<Promotions />} />
           <Route path="/no-sales" element={<NoSales />} />
           <Route path="/sales" element={<Sales />} />
+          <Route path="/daily-analytics" element={<DailyAnalytics />} />
           <Route path="/market-analysis" element={<MarketAnalysis />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
