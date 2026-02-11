@@ -42,7 +42,7 @@ const Dashboard = () => {
 
   const fetchInsights = async (silent = false) => {
     try {
-      const response = await axios.get(`${API}/insights/dashboard`);
+      const response = await axios.get(`${API}/insights/dashboard`, { timeout: 120000 });
       setInsights(response.data.insights || []);
     } catch (error) {
       console.error('Error fetching insights:', error);
