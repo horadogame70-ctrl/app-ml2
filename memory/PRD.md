@@ -1,125 +1,107 @@
-# Mercado Libre Brazil Dashboard - PRD
+# MercadoLibre Brazil Dashboard - PRD
 
-## Original Problem Statement
-Build a sophisticated Mercado Libre listings dashboard for the Brazil marketplace with:
-- Dark theme, multi-page navigation
-- Dashboard overview with key metrics
-- All Listings with pagination, search, filter
-- Promotions page (showing items with actual price discounts)
-- Regular Listings (items without promotions)
-- No Sales tab
-- Sales Analytics
-- Market Analysis for competitor comparison
-- Inactive listings count
+## Problema Original
+Dashboard para análise de vendas, listagens e promoções do MercadoLibre Brazil.
 
-## Tech Stack
-- **Backend**: FastAPI (Python)
-- **Frontend**: React.js with Tailwind CSS
-- **Database**: None (live API data from Mercado Libre)
-- **External API**: Mercado Libre REST API
+## Arquitetura
+- **Frontend:** React.js com Recharts, Framer Motion, Shadcn UI
+- **Backend:** Python FastAPI
+- **Cache:** Sistema de cache em memória com TTL
+- **API:** Integração com Mercado Libre REST API
 
-## What's Been Implemented
+## Funcionalidades Implementadas
 
-### Completed Features (Feb 2026)
-1. **Dashboard** - Overview with key metrics:
-   - Active Listings count with inactive count subtitle
-   - Total Sales
-   - Paid Orders Revenue (with Gross Revenue subtitle)
-   - Active Promotions count (using /items/{id}/prices endpoint)
-   - Business Insights & Recommendations
+### Dashboard Principal (Atualizado 11/02/2026)
+- [x] Apresentação de boas-vindas com nome do usuário
+- [x] Insights e recomendações de negócio (Low Stock, Products Need Attention, etc.)
+- [x] Acesso rápido às principais funcionalidades
+- [x] **Removido:** Cards de estatísticas (Active Listings, Total Sales, etc.)
 
-2. **Promotions Detection** - Using `/items/{id}/prices` API endpoint:
-   - Detects actual price discounts (promotion type)
-   - Shows original price (strikethrough) and current price
-   - Displays percentage discount badges
-   - Currently finding 61 items with price promotions
+### Daily Analytics (Atualizado 11/02/2026)
+- [x] Métricas do dia: Pedidos, Vendas, Receita, Ticket Médio
+- [x] **Novo:** Visitas Totais e Taxa de Conversão
+- [x] **Novo:** Gráfico de Visitas e Vendas por Hora (duas linhas)
+- [x] Top Produtos do Dia
+- [x] Dados de todas as 24 horas do dia
 
-3. **All Listings Page** - Paginated view of all products
+### Sales Analytics
+- [x] Filtros de período: Hoje, 7 dias, 30 dias, 90 dias, Custom
+- [x] Métricas: Total Sales, Revenue, Orders, Average Order
+- [x] Gráfico de vendas diárias
+- [x] Top produtos vendidos
 
-4. **Regular Listings Page** - Items without price promotions
+### Market Analysis (Atualizado 11/02/2026 - Nova Funcionalidade)
+- [x] **Novo:** Análise de Performance do Anúncio (substituiu comparação de concorrentes)
+- [x] Métricas: Visitas, Vendidos, Disponíveis, Conversão, Receita Total
+- [x] Recomendações para melhorar (Poucas Visitas, Frete Grátis, Promoção, etc.)
+- [x] Detalhes do anúncio: Tipo, Exposição, Frete, Fotos, Descrição
+- [x] Categoria e Atributos principais
+- [x] Galeria de fotos do anúncio
 
-5. **Promotions Page** - Items with active price discounts showing:
-   - Original price vs Current price
-   - Percentage discount
-   - Promotion period (start/end dates)
+### Promotions (Verificado 11/02/2026)
+- [x] Lista de todas as promoções ativas (62 promoções detectadas)
+- [x] Cards com imagem, título, preço original/promocional
+- [x] Porcentagem de desconto
+- [x] Quantidade vendida e disponível
+- [x] Link para MercadoLibre
 
-6. **No Sales Page** - Listings with no sales in last 30 days
+### No Sales
+- [x] Listagem de produtos sem vendas no período
+- [x] Filtro de período (30 dias padrão)
+- [x] Sugestões de otimização por produto
 
-7. **Sales Analytics Page** - Charts and sales performance data
+### All Listings
+- [x] Lista de todos os anúncios
+- [x] Filtros e busca
+- [x] Paginação
 
-8. **Market Analysis Page** - Competitor price comparison tool
+### Regular Listings (Sem Promoção)
+- [x] Lista de anúncios sem promoção ativa
 
-9. **Settings Page** - Configuration options
+## Endpoints da API
 
-### API Endpoints
-- `/api/dashboard/summary` - Dashboard metrics
-- `/api/promotions/count` - Active promotions count
-- `/api/promotions` - Full promotions list with prices
-- `/api/listings` - Paginated listings
-- `/api/listings/without-promotions` - Regular listings
-- `/api/listings/no-sales` - Items without recent sales
-- `/api/orders/revenue` - Revenue calculation
-- `/api/sales-analytics` - Sales data
-- `/api/market-analysis/{item_id}` - Competitor analysis
+### Principais
+- `GET /api/dashboard/summary` - Resumo do dashboard
+- `GET /api/daily-analytics` - Analytics diário com visitas por hora
+- `GET /api/sales` - Métricas de vendas com filtros
+- `GET /api/market-analysis/{item_id}` - Análise detalhada do anúncio
+- `GET /api/promotions` - Lista de promoções ativas
+- `GET /api/promotions/count` - Contagem de promoções
+- `GET /api/listings/no-sales` - Listagens sem vendas
+- `GET /api/listings` - Todas as listagens
+- `GET /api/user/profile` - Perfil do usuário
 
-## Key Technical Details
+### Cache
+- `GET /api/cache/stats` - Estatísticas do cache
+- `POST /api/cache/clear` - Limpar todo o cache
+- `POST /api/cache/clear/{prefix}` - Limpar cache por prefixo
 
-### Promotion Detection Logic
-Uses the `/items/{item_id}/prices` endpoint which returns:
-```json
-{
-  "prices": [
-    {
-      "type": "promotion",
-      "amount": 190.71,
-      "regular_amount": 199.00,
-      "conditions": {
-        "start_time": "2026-02-02T04:00:00Z",
-        "end_time": "2026-03-04T04:00:00Z"
-      }
-    }
-  ]
-}
-```
+## Stack Técnica
+- React 18
+- FastAPI
+- Recharts (gráficos)
+- Framer Motion (animações)
+- Shadcn UI (componentes)
+- Tailwind CSS
+- httpx (requisições HTTP)
 
-### Revenue Calculation
-- **Paid Orders Revenue**: Sum of `total_amount` from orders with status "paid"
-- **Gross Revenue**: Sum of all orders including cancelled
+## Limitações Conhecidas
+- API de visitas do MercadoLibre pode não retornar dados em tempo real
+- Visitas são estimadas proporcionalmente por hora
+- Cache de 3-5 minutos para evitar rate limiting da API
 
-### Listings Count
-- Active: 172 listings
-- Inactive (paused + closed + inactive): 55 listings
-- Total: 227 listings
+## Próximos Passos Sugeridos
+- [ ] Implementar webhook para atualizações em tempo real
+- [ ] Adicionar exportação de relatórios em PDF/Excel
+- [ ] Dashboard comparativo (semana atual vs anterior)
+- [ ] Alertas por email para métricas importantes
 
-## Known Limitations
-1. API calls can be slow when fetching prices for all 172 items
-2. Promotion detection requires individual API calls per item (no batch endpoint)
+## Changelog
 
-## Files Structure
-```
-/app
-├── backend/
-│   ├── server.py          # FastAPI endpoints
-│   ├── mercadolibre_client.py  # ML API client
-│   └── .env               # API token
-├── frontend/
-│   └── src/
-│       ├── pages/
-│       │   ├── Dashboard.js
-│       │   ├── Listings.js
-│       │   ├── Promotions.js
-│       │   ├── RegularListings.js
-│       │   ├── NoSales.js
-│       │   ├── SalesAnalytics.js
-│       │   └── MarketAnalysis.js
-│       └── components/
-└── memory/
-    └── PRD.md
-```
-
-## Backlog / Future Enhancements
-1. Add caching for API responses to improve performance
-2. Add date range filters for revenue calculation
-3. Add export functionality for all pages
-4. Add notification system for low stock alerts
-5. Add promotion creation/management features
+### 11/02/2026
+- Dashboard: Removidos cards de estatísticas, mantido apenas insights e acesso rápido
+- Daily Analytics: Adicionado gráfico de Visitas e Vendas por hora com duas linhas
+- Daily Analytics: Melhorada coleta de visitas totais
+- Market Analysis: Transformado em "Análise de Performance do Anúncio"
+- Market Analysis: Adicionadas recomendações, atributos, fotos, categoria
+- Promotions: Verificado funcionamento - 62 promoções detectadas corretamente
