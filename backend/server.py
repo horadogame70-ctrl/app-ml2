@@ -622,6 +622,13 @@ async def get_market_analysis(item_id: str):
 @api_router.get("/insights/dashboard")
 async def get_dashboard_insights():
     try:
+        # Cache para insights
+        cache_key = "dashboard_insights"
+        cached = await cache.get(cache_key)
+        if cached:
+            logger.info("Dashboard insights from cache")
+            return cached
+        
         logger.info("Generating dashboard insights")
         user_data = await mercadolibre_client.get_my_user()
         user_id = str(user_data.get("id"))
