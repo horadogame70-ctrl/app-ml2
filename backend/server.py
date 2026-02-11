@@ -399,90 +399,224 @@ async def get_no_sales_listings(
 
 @api_router.get("/market-analysis/{item_id}")
 async def get_market_analysis(item_id: str):
+    """Análise detalhada de performance do anúncio"""
     try:
         # Normalizar o item_id (aceitar com ou sem MLB)
         clean_item_id = item_id.strip().upper()
         if not clean_item_id.startswith("MLB"):
             clean_item_id = f"MLB{clean_item_id}"
         
-        logger.info(f"Analyzing market for item {clean_item_id}")
+        logger.info(f"Analyzing listing performance for {clean_item_id}")
         
+        # Buscar detalhes completos do item
         item_details = await mercadolibre_client.get_listing_details(clean_item_id)
         
         if not item_details or "error" in item_details:
             raise HTTPException(status_code=404, detail=f"Item {clean_item_id} not found")
         
-        category_id = item_details.get("category_id")
-        user_price = item_details.get("price", 0)
-        title = item_details.get("title", "")
+        # Buscar visitas do item
+        visits_data = await mercadolibre_client.get_item_visits(clean_item_id)
+        total_visits = visits_data.get("total", 0)
         
-        # Tentar buscar por categoria
-        competitors = []
+        # Buscar preços e promoções
+        prices_data = await mercadolibre_client.get_item_prices(clean_item_id)
+        
+        # Buscar descrição do item
+        description = ""
         try:
-            # Buscar por categoria (mais confiável)
-            category_url = f"/sites/MLB/search?category={category_id}&limit=20&sort=price_asc"
-            search_response = await mercadolibre_client._make_request("GET", category_url)
-            
-            for result in search_response.get("results", [])[:15]:
-                if result.get("id") != clean_item_id:
-                    competitors.append({
-                        "id": result.get("id"),
-                        "title": result.get("title"),
-                        "price": result.get("price"),
-                        "currency_id": result.get("currency_id"),
-                        "sold_quantity": result.get("sold_quantity", 0),
-                        "condition": result.get("condition"),
-                        "thumbnail": result.get("thumbnail"),
-                        "permalink": result.get("permalink")
-                    })
-        except Exception as search_error:
-            logger.warning(f"Could not search competitors: {search_error}")
+            desc_response = await mercadolibre_client._make_request("GET", f"/items/{clean_item_id}/description")
+            description = desc_response.get("plain_text", "")[:500] if desc_response else ""
+        except:
+            pass
         
-        competitor_prices = [c["price"] for c in competitors if c["price"]]
-        avg_market_price = sum(competitor_prices) / len(competitor_prices) if competitor_prices else user_price
-        min_market_price = min(competitor_prices) if competitor_prices else user_price
-        max_market_price = max(competitor_prices) if competitor_prices else user_price
+        # Buscar categoria para informações adicionais
+        category_info = {}
+        try:
+            category_id = item_details.get("category_id")
+            if category_id:
+                cat_response = await mercadolibre_client._make_request("GET", f"/categories/{category_id}")
+                category_info = {
+                    "id": category_id,
+                    "name": cat_response.get("name", ""),
+                    "path": " > ".join([p.get("name", "") for p in cat_response.get("path_from_root", [])])
+                }
+        except:
+            pass
         
-        price_position = "competitive"
-        if competitor_prices:
-            if user_price < avg_market_price * 0.9:
-                price_position = "below_market"
-            elif user_price > avg_market_price * 1.1:
-                price_position = "above_market"
+        # Calcular métricas de performance
+        price = item_details.get("price", 0)
+        sold_quantity = item_details.get("sold_quantity", 0)
+        available_quantity = item_details.get("available_quantity", 0)
         
-        recommendation = ""
-        recommended_price = user_price
-        if price_position == "above_market":
-            recommended_price = avg_market_price * 0.95
-            recommendation = f"Consider lowering price to around {recommended_price:.2f} to be more competitive"
-        elif price_position == "below_market":
-            recommended_price = avg_market_price * 0.98
-            recommendation = f"You could increase price to around {recommended_price:.2f} and still be competitive"
-        else:
-            recommendation = "Your price is well-positioned in the market"
+        # Taxa de conversão do anúncio
+        conversion_rate = (sold_quantity / total_visits * 100) if total_visits > 0 else 0
+        
+        # Receita total estimada
+        total_revenue = price * sold_quantity
+        
+        # Status da promoção
+        has_promotion = False
+        promo_price = None
+        original_price = item_details.get("original_price")
+        discount_percentage = 0
+        
+        if prices_data and prices_data.get("prices"):
+            for price_info in prices_data.get("prices", []):
+                if price_info.get("type") == "promotion":
+                    promo_price = price_info.get("amount")
+                    regular_price = price_info.get("regular_amount")
+                    if promo_price and regular_price and regular_price > promo_price:
+                        has_promotion = True
+                        discount_percentage = ((regular_price - promo_price) / regular_price) * 100
+                    break
+        
+        if not has_promotion and original_price and original_price > price:
+            has_promotion = True
+            discount_percentage = ((original_price - price) / original_price) * 100
+        
+        # Atributos do anúncio
+        attributes = []
+        for attr in item_details.get("attributes", [])[:15]:
+            if attr.get("value_name"):
+                attributes.append({
+                    "name": attr.get("name", ""),
+                    "value": attr.get("value_name", "")
+                })
+        
+        # Fotos
+        pictures = []
+        for pic in item_details.get("pictures", [])[:10]:
+            pictures.append({
+                "url": pic.get("secure_url") or pic.get("url"),
+                "size": pic.get("size", "")
+            })
+        
+        # Tipo de listagem e exposição
+        listing_type = item_details.get("listing_type_id", "")
+        listing_type_info = {
+            "gold_special": {"name": "Premium (Clássico)", "exposure": "Máxima"},
+            "gold_pro": {"name": "Premium", "exposure": "Alta"},
+            "gold": {"name": "Ouro", "exposure": "Média-Alta"},
+            "silver": {"name": "Prata", "exposure": "Média"},
+            "bronze": {"name": "Bronze", "exposure": "Baixa"},
+            "free": {"name": "Grátis", "exposure": "Mínima"}
+        }
+        
+        listing_info = listing_type_info.get(listing_type, {"name": listing_type, "exposure": "Desconhecida"})
+        
+        # Métodos de envio
+        shipping_info = item_details.get("shipping", {})
+        free_shipping = shipping_info.get("free_shipping", False)
+        shipping_mode = shipping_info.get("mode", "")
+        
+        # Gerar recomendações
+        recommendations = []
+        
+        if total_visits < 100:
+            recommendations.append({
+                "type": "warning",
+                "title": "Poucas Visitas",
+                "message": "Seu anúncio tem poucas visitas. Considere melhorar o título ou adicionar promoção."
+            })
+        
+        if conversion_rate < 1 and total_visits > 50:
+            recommendations.append({
+                "type": "warning",
+                "title": "Taxa de Conversão Baixa",
+                "message": f"Apenas {conversion_rate:.2f}% das visitas resultam em vendas. Revise fotos, descrição e preço."
+            })
+        
+        if len(pictures) < 3:
+            recommendations.append({
+                "type": "info",
+                "title": "Adicione Mais Fotos",
+                "message": "Anúncios com mais fotos tendem a converter melhor. Adicione pelo menos 5 fotos."
+            })
+        
+        if not free_shipping:
+            recommendations.append({
+                "type": "info",
+                "title": "Frete Grátis",
+                "message": "Considere oferecer frete grátis para aumentar a conversão."
+            })
+        
+        if not has_promotion:
+            recommendations.append({
+                "type": "info",
+                "title": "Sem Promoção Ativa",
+                "message": "Adicionar uma promoção pode aumentar a visibilidade e vendas."
+            })
+        
+        if listing_type in ["bronze", "free", "silver"]:
+            recommendations.append({
+                "type": "warning",
+                "title": "Tipo de Anúncio",
+                "message": f"Seu anúncio é {listing_info['name']}. Considere upgrade para maior exposição."
+            })
+        
+        if available_quantity <= 3 and available_quantity > 0:
+            recommendations.append({
+                "type": "warning",
+                "title": "Estoque Baixo",
+                "message": f"Apenas {available_quantity} unidades disponíveis. Reponha o estoque."
+            })
+        
+        if sold_quantity > 20 and conversion_rate > 2:
+            recommendations.append({
+                "type": "success",
+                "title": "Boa Performance!",
+                "message": "Este anúncio está performando bem. Continue assim!"
+            })
         
         return {
             "item": {
-                "id": item_id,
+                "id": clean_item_id,
                 "title": item_details.get("title"),
-                "price": user_price,
-                "currency_id": item_details.get("currency_id")
+                "price": price,
+                "original_price": original_price,
+                "currency_id": item_details.get("currency_id"),
+                "condition": item_details.get("condition"),
+                "status": item_details.get("status"),
+                "thumbnail": item_details.get("thumbnail"),
+                "permalink": item_details.get("permalink"),
+                "date_created": item_details.get("date_created"),
+                "last_updated": item_details.get("last_updated")
             },
-            "market_analysis": {
-                "average_price": avg_market_price,
-                "min_price": min_market_price,
-                "max_price": max_market_price,
-                "price_position": price_position,
-                "recommendation": recommendation,
-                "competitors_found": len(competitors)
+            "performance": {
+                "total_visits": total_visits,
+                "sold_quantity": sold_quantity,
+                "available_quantity": available_quantity,
+                "conversion_rate": round(conversion_rate, 2),
+                "total_revenue": total_revenue
             },
-            "competitors": competitors[:5]
+            "promotion": {
+                "has_promotion": has_promotion,
+                "discount_percentage": round(discount_percentage, 1),
+                "promo_price": promo_price,
+                "original_price": original_price
+            },
+            "listing_details": {
+                "type": listing_type,
+                "type_name": listing_info["name"],
+                "exposure": listing_info["exposure"],
+                "free_shipping": free_shipping,
+                "shipping_mode": shipping_mode,
+                "pictures_count": len(pictures),
+                "has_description": len(description) > 0
+            },
+            "category": category_info,
+            "attributes": attributes,
+            "pictures": pictures,
+            "description_preview": description[:200] + "..." if len(description) > 200 else description,
+            "recommendations": recommendations
         }
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error analyzing market: {str(e)}")
+        logger.error(f"Error analyzing listing: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to analyze market: {str(e)}"
+            detail=f"Failed to analyze listing: {str(e)}"
         )
 
 @api_router.get("/insights/dashboard")
