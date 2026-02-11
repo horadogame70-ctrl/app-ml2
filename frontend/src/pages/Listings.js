@@ -59,7 +59,7 @@ const Listings = () => {
     setRefreshing(true);
     await fetchListings();
     setRefreshing(false);
-    toast.success('Listings refreshed!');
+    toast.success('Anúncios atualizados!');
   };
 
   const totalPages = Math.ceil(total / itemsPerPage);
