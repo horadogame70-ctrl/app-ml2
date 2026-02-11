@@ -301,7 +301,7 @@ const Listings = () => {
                     <div>
                       <p className="text-xs text-muted-foreground mb-1 flex items-center">
                         <Calendar className="w-3 h-3 mr-1" />
-                        Created
+                        Criado em
                       </p>
                       <p className="text-sm font-semibold text-foreground">{formatDate(listing.date_created)}</p>
                     </div>
