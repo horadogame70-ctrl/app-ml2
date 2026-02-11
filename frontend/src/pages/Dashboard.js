@@ -111,8 +111,13 @@ const Dashboard = () => {
         className="bg-card border border-border rounded-xl p-6 shadow-sm mb-8"
       >
         <h2 className="text-xl font-bold text-foreground mb-4">Insights e Recomendações</h2>
-        {insights.length === 0 ? (
-          <p className="text-muted-foreground">Carregando insights...</p>
+        {insightsLoading ? (
+          <div className="flex items-center gap-3">
+            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary"></div>
+            <p className="text-muted-foreground">Carregando insights...</p>
+          </div>
+        ) : insights.length === 0 ? (
+          <p className="text-muted-foreground">Nenhum insight disponível no momento.</p>
         ) : (
           <div className="space-y-3">
             {insights.map((insight, index) => {
