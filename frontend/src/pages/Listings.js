@@ -141,13 +141,13 @@ const Listings = () => {
   return (
     <div data-testid="listings-page">
       <div className="mb-8">
-        <h1 className="text-4xl font-bold text-foreground mb-2">All Listings</h1>
-        <p className="text-muted-foreground">Manage and monitor all your product listings</p>
+        <h1 className="text-4xl font-bold text-foreground mb-2">Todos os Anúncios</h1>
+        <p className="text-muted-foreground">Gerencie e monitore todos os seus anúncios de produtos</p>
       </div>
 
       <div className="bg-card border border-border rounded-xl p-6 mb-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-foreground">Filters & Search</h2>
+          <h2 className="text-lg font-semibold text-foreground">Filtros e Busca</h2>
           <div className="flex space-x-2">
             <Button 
               onClick={exportToCSV} 
@@ -157,7 +157,7 @@ const Listings = () => {
               data-testid="export-csv-button"
             >
               <Download className="w-4 h-4 mr-2" />
-              Export CSV
+              Exportar CSV
             </Button>
             <Button 
               onClick={handleRefresh} 
@@ -167,7 +167,7 @@ const Listings = () => {
               data-testid="refresh-button"
             >
               <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-              Refresh
+              Atualizar
             </Button>
           </div>
         </div>
@@ -175,7 +175,7 @@ const Listings = () => {
           <div className="md:col-span-2">
             <div className="flex space-x-2">
               <Input
-                placeholder="Search listings..."
+                placeholder="Buscar anúncios..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
