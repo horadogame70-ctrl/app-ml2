@@ -205,12 +205,12 @@ const Sales = () => {
     <div data-testid="sales-page">
       <div className="mb-8 flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-4xl font-bold text-foreground mb-2">Sales Analytics</h1>
+          <h1 className="text-4xl font-bold text-foreground mb-2">Análise de Vendas</h1>
           <p className="text-muted-foreground">
-            Track your sales performance and top-selling products
+            Acompanhe suas vendas e produtos mais vendidos
             {salesData?.date_from && salesData?.date_to && (
               <span className="ml-2 text-primary">
-                ({salesData.date_from} to {salesData.date_to})
+                ({salesData.date_from} até {salesData.date_to})
               </span>
             )}
           </p>
@@ -223,7 +223,7 @@ const Sales = () => {
             data-testid="export-sales-button"
           >
             <Download className="w-4 h-4 mr-2" />
-            Export
+            Exportar
           </Button>
           <Button 
             onClick={handleRefresh} 
@@ -232,7 +232,7 @@ const Sales = () => {
             data-testid="sales-refresh-button"
           >
             <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
+            Atualizar
           </Button>
         </div>
       </div>
