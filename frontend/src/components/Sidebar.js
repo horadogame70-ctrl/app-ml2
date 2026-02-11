@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Package, Tags, TrendingUp, Settings, Activity, TrendingDown, BarChart3, PackageOpen } from 'lucide-react';
+import { Home, Package, Tags, TrendingUp, Settings, Activity, TrendingDown, BarChart3, PackageOpen, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const Sidebar = () => {
@@ -13,6 +13,7 @@ const Sidebar = () => {
     { path: '/promotions', label: 'Promotions', icon: Tags },
     { path: '/no-sales', label: 'No Sales', icon: TrendingDown },
     { path: '/sales', label: 'Sales Analytics', icon: TrendingUp },
+    { path: '/daily-analytics', label: 'Daily Analytics', icon: Clock },
     { path: '/market-analysis', label: 'Market Analysis', icon: BarChart3 },
     { path: '/settings', label: 'Settings', icon: Settings },
   ];
