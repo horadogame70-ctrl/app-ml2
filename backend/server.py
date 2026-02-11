@@ -858,6 +858,149 @@ async def get_sales_metrics(
             detail=f"Failed to calculate sales metrics: {str(e)}"
         )
 
+@api_router.get("/daily-analytics")
+async def get_daily_analytics():
+    """Retorna análises do dia atual"""
+    try:
+        from datetime import datetime, timezone
+        
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        cache_key = f"daily_analytics_{today}"
+        
+        cached = await cache.get(cache_key)
+        if cached:
+            logger.info("Daily analytics from cache")
+            return cached
+        
+        logger.info(f"Fetching daily analytics for {today}")
+        user_data = await mercadolibre_client.get_my_user()
+        user_id = str(user_data.get("id"))
+        
+        # Buscar pedidos de hoje
+        all_orders = []
+        offset = 0
+        limit = 50
+        
+        while offset < 500:
+            orders_response = await mercadolibre_client.get_orders(
+                seller_id=user_id,
+                offset=offset,
+                limit=limit
+            )
+            orders = orders_response.get("results", [])
+            if not orders:
+                break
+            all_orders.extend(orders)
+            offset += limit
+            
+            if len(orders) < limit:
+                break
+        
+        # Filtrar pedidos de hoje
+        today_orders = []
+        today_revenue = 0.0
+        today_sales = 0
+        currency_id = "BRL"
+        hourly_sales = {}
+        products_sold_today = {}
+        
+        for order in all_orders:
+            order_date = order.get("date_created", "")[:10]
+            
+            if order_date != today:
+                continue
+            
+            if order.get("status") not in ["paid", "approved", "delivered"]:
+                continue
+            
+            today_orders.append(order)
+            order_total = order.get("total_amount", 0) or 0
+            today_revenue += order_total
+            currency_id = order.get("currency_id", "BRL")
+            
+            # Hora do pedido
+            order_hour = order.get("date_created", "")[11:13]
+            if order_hour not in hourly_sales:
+                hourly_sales[order_hour] = {"orders": 0, "revenue": 0}
+            hourly_sales[order_hour]["orders"] += 1
+            hourly_sales[order_hour]["revenue"] += order_total
+            
+            # Produtos vendidos
+            for item in order.get("order_items", []):
+                item_id = item.get("item", {}).get("id")
+                qty = item.get("quantity", 1)
+                title = item.get("item", {}).get("title", "")
+                unit_price = item.get("unit_price", 0)
+                
+                today_sales += qty
+                
+                if item_id not in products_sold_today:
+                    products_sold_today[item_id] = {
+                        "id": item_id,
+                        "title": title,
+                        "quantity": 0,
+                        "revenue": 0,
+                        "price": unit_price
+                    }
+                products_sold_today[item_id]["quantity"] += qty
+                products_sold_today[item_id]["revenue"] += qty * unit_price
+        
+        # Formatar dados horários
+        hourly_data = [
+            {"hour": f"{hour}:00", "orders": data["orders"], "revenue": data["revenue"]}
+            for hour, data in sorted(hourly_sales.items())
+        ]
+        
+        # Top produtos do dia
+        top_products = sorted(
+            products_sold_today.values(),
+            key=lambda x: x["quantity"],
+            reverse=True
+        )[:5]
+        
+        # Buscar visitas de hoje (se disponível)
+        total_visits = 0
+        try:
+            # Buscar algumas listagens para contar visitas
+            listings_response = await mercadolibre_client.get_user_listings(
+                user_id=user_id, offset=0, limit=10
+            )
+            listing_ids = listings_response.get("results", [])[:5]
+            
+            for lid in listing_ids:
+                visits = await mercadolibre_client.get_item_visits(lid)
+                total_visits += visits.get("total", 0)
+        except:
+            pass
+        
+        avg_order_value = today_revenue / len(today_orders) if today_orders else 0
+        conversion_rate = (len(today_orders) / total_visits * 100) if total_visits > 0 else 0
+        
+        result = {
+            "date": today,
+            "total_orders": len(today_orders),
+            "total_sales": today_sales,
+            "total_revenue": today_revenue,
+            "average_order_value": avg_order_value,
+            "currency_id": currency_id,
+            "hourly_data": hourly_data,
+            "top_products": top_products,
+            "total_visits": total_visits,
+            "conversion_rate": round(conversion_rate, 2),
+            "unique_products_sold": len(products_sold_today)
+        }
+        
+        # Cache curto para dados do dia (5 minutos)
+        await cache.set(cache_key, result, 300)
+        
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching daily analytics: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch daily analytics: {str(e)}"
+        )
+
 @api_router.get("/orders/revenue")
 async def get_orders_revenue():
     try:
