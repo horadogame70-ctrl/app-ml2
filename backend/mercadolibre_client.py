@@ -115,23 +115,30 @@ class MercadoLibreClient:
         """Get item visits - returns total visits"""
         try:
             endpoint = f"/items/{item_id}/visits"
-            return await self._make_request("GET", endpoint)
+            result = await self._make_request("GET", endpoint)
+            logger.info(f"Visits for {item_id}: {result.get('total', 0)}")
+            return result
         except Exception as e:
             logger.warning(f"Could not fetch visits for {item_id}: {str(e)}")
             return {"total": 0}
     
+    async def get_item_visits_by_date(self, item_id: str, date_from: str, date_to: str) -> Dict[str, Any]:
+        """Get item visits for a specific date range"""
+        try:
+            endpoint = f"/items/{item_id}/visits/time_window"
+            params = {
+                "date_from": date_from,
+                "date_to": date_to
+            }
+            result = await self._make_request("GET", endpoint, params=params)
+            return result
+        except Exception as e:
+            logger.warning(f"Could not fetch date range visits for {item_id}: {str(e)}")
+            return {"total": 0, "results": []}
+    
     async def get_item_visits_time_window(self, item_id: str, last_days: int = 1) -> Dict[str, Any]:
         """Get item visits for a specific time window using time_window endpoint"""
         try:
-            from datetime import datetime, timedelta, timezone
-            
-            # Calcular datas
-            end_date = datetime.now(timezone.utc)
-            start_date = end_date - timedelta(days=last_days)
-            
-            date_from = start_date.strftime("%Y-%m-%d")
-            date_to = end_date.strftime("%Y-%m-%d")
-            
             endpoint = f"/items/{item_id}/visits/time_window"
             params = {
                 "last": last_days,
