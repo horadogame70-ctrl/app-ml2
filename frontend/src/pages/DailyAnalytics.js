@@ -8,15 +8,14 @@ import {
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
-  BarChart,
-  Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  AreaChart,
-  Area
+  Legend
 } from 'recharts';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -31,10 +30,7 @@ const DailyAnalytics = () => {
   useEffect(() => {
     fetchDailyData();
     
-    // Atualizar a cada 5 minutos
     const interval = setInterval(fetchDailyData, 300000);
-    
-    // Atualizar relógio a cada segundo
     const clockInterval = setInterval(() => {
       setCurrentTime(new Date());
     }, 1000);
@@ -48,11 +44,11 @@ const DailyAnalytics = () => {
   const fetchDailyData = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API}/daily-analytics`, { timeout: 60000 });
+      const response = await axios.get(`${API}/daily-analytics`, { timeout: 120000 });
       setData(response.data);
     } catch (error) {
       console.error('Error fetching daily analytics:', error);
-      toast.error('Failed to load daily analytics');
+      toast.error('Erro ao carregar analytics diário');
     } finally {
       setLoading(false);
     }
@@ -62,7 +58,7 @@ const DailyAnalytics = () => {
     setRefreshing(true);
     await fetchDailyData();
     setRefreshing(false);
-    toast.success('Daily analytics refreshed!');
+    toast.success('Analytics atualizado!');
   };
 
   const formatCurrency = (value, currency = 'BRL') => {
@@ -136,27 +132,34 @@ const DailyAnalytics = () => {
 
   const secondaryStats = [
     {
-      title: 'Visitas',
-      value: data?.total_visits || 0,
+      title: 'Visitas Totais',
+      value: data?.total_visits?.toLocaleString('pt-BR') || '0',
       icon: Eye,
-      color: 'text-blue-500'
+      color: 'text-blue-500',
+      bgColor: 'bg-blue-500/10'
     },
     {
       title: 'Taxa de Conversão',
       value: `${data?.conversion_rate || 0}%`,
       icon: TrendingUp,
-      color: 'text-green-500'
+      color: 'text-green-500',
+      bgColor: 'bg-green-500/10'
     },
     {
       title: 'Produtos Únicos',
       value: data?.unique_products_sold || 0,
       icon: Zap,
-      color: 'text-yellow-500'
+      color: 'text-yellow-500',
+      bgColor: 'bg-yellow-500/10'
     }
   ];
 
   const hourlyData = data?.hourly_data || [];
   const topProducts = data?.top_products || [];
+
+  // Filtrar apenas horas até a hora atual para o gráfico
+  const currentHour = new Date().getHours();
+  const filteredHourlyData = hourlyData.filter((_, index) => index <= currentHour);
 
   return (
     <div data-testid="daily-analytics-page">
@@ -215,7 +218,7 @@ const DailyAnalytics = () => {
         })}
       </div>
 
-      {/* Stats secundários */}
+      {/* Stats secundários - Visitas e Conversão */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         {secondaryStats.map((stat) => {
           const Icon = stat.icon;
@@ -224,9 +227,11 @@ const DailyAnalytics = () => {
               key={stat.title}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-card border border-border rounded-xl p-4 flex items-center gap-4"
+              className={`${stat.bgColor} border border-border rounded-xl p-5 flex items-center gap-4`}
             >
-              <Icon className={`w-8 h-8 ${stat.color}`} />
+              <div className={`w-12 h-12 rounded-full ${stat.bgColor} flex items-center justify-center`}>
+                <Icon className={`w-6 h-6 ${stat.color}`} />
+              </div>
               <div>
                 <p className="text-2xl font-bold text-foreground">{stat.value}</p>
                 <p className="text-sm text-muted-foreground">{stat.title}</p>
@@ -236,7 +241,7 @@ const DailyAnalytics = () => {
         })}
       </div>
 
-      {/* Gráfico de vendas por hora */}
+      {/* Gráfico de Visitas e Vendas por Hora */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -244,15 +249,19 @@ const DailyAnalytics = () => {
       >
         <h2 className="text-xl font-bold text-foreground mb-6 flex items-center gap-2">
           <Clock className="w-5 h-5 text-primary" />
-          Vendas por Hora
+          Visitas e Vendas por Hora
         </h2>
-        {hourlyData.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <AreaChart data={hourlyData}>
+        {filteredHourlyData.length > 0 ? (
+          <ResponsiveContainer width="100%" height={350}>
+            <LineChart data={filteredHourlyData}>
               <defs>
-                <linearGradient id="colorOrders" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                <linearGradient id="colorVisits" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1}/>
+                </linearGradient>
+                <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#22c55e" stopOpacity={0.8}/>
+                  <stop offset="95%" stopColor="#22c55e" stopOpacity={0.1}/>
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -260,8 +269,21 @@ const DailyAnalytics = () => {
                 dataKey="hour"
                 stroke="hsl(var(--muted-foreground))"
                 fontSize={12}
+                tickFormatter={(value) => value.replace(':00', 'h')}
               />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis 
+                yAxisId="left"
+                stroke="hsl(var(--muted-foreground))" 
+                fontSize={12}
+                label={{ value: 'Visitas', angle: -90, position: 'insideLeft', fill: 'hsl(var(--muted-foreground))' }}
+              />
+              <YAxis 
+                yAxisId="right"
+                orientation="right"
+                stroke="hsl(var(--muted-foreground))" 
+                fontSize={12}
+                label={{ value: 'Vendas', angle: 90, position: 'insideRight', fill: 'hsl(var(--muted-foreground))' }}
+              />
               <Tooltip
                 contentStyle={{
                   backgroundColor: 'hsl(var(--card))',
@@ -269,26 +291,49 @@ const DailyAnalytics = () => {
                   borderRadius: '0.5rem',
                   color: 'hsl(var(--foreground))'
                 }}
-                formatter={(value, name) => [
-                  name === 'revenue' ? formatCurrency(value) : value,
-                  name === 'revenue' ? 'Receita' : 'Pedidos'
-                ]}
+                formatter={(value, name) => {
+                  const labels = {
+                    visits: 'Visitas',
+                    sales: 'Vendas',
+                    orders: 'Pedidos'
+                  };
+                  return [value, labels[name] || name];
+                }}
               />
-              <Area
+              <Legend 
+                formatter={(value) => {
+                  const labels = {
+                    visits: 'Visitas',
+                    sales: 'Vendas'
+                  };
+                  return labels[value] || value;
+                }}
+              />
+              <Line
+                yAxisId="left"
                 type="monotone"
-                dataKey="orders"
+                dataKey="visits"
                 stroke="#3b82f6"
-                strokeWidth={2}
-                fillOpacity={1}
-                fill="url(#colorOrders)"
+                strokeWidth={3}
+                dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }}
+                activeDot={{ r: 6, stroke: '#3b82f6', strokeWidth: 2 }}
               />
-            </AreaChart>
+              <Line
+                yAxisId="right"
+                type="monotone"
+                dataKey="sales"
+                stroke="#22c55e"
+                strokeWidth={3}
+                dot={{ fill: '#22c55e', strokeWidth: 2, r: 4 }}
+                activeDot={{ r: 6, stroke: '#22c55e', strokeWidth: 2 }}
+              />
+            </LineChart>
           </ResponsiveContainer>
         ) : (
           <div className="text-center py-16 text-muted-foreground">
             <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>Nenhuma venda registrada hoje ainda</p>
-            <p className="text-sm">Os dados serão exibidos conforme as vendas acontecerem</p>
+            <p>Nenhum dado registrado hoje ainda</p>
+            <p className="text-sm">Os dados serão exibidos conforme as visitas e vendas acontecerem</p>
           </div>
         )}
       </motion.div>
@@ -346,7 +391,7 @@ const DailyAnalytics = () => {
           animate={{ opacity: 1 }}
           className="mt-8 bg-gradient-to-r from-blue-500/10 to-purple-500/10 border border-primary/20 rounded-xl p-6 text-center"
         >
-          <h3 className="text-xl font-bold text-foreground mb-2">🚀 Bom dia!</h3>
+          <h3 className="text-xl font-bold text-foreground mb-2">Bom dia!</h3>
           <p className="text-muted-foreground">
             O dia está apenas começando. Suas vendas serão exibidas aqui em tempo real!
           </p>
